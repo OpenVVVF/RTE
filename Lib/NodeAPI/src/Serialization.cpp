@@ -270,6 +270,7 @@ std::string SaveToJson(const Graph& graph) {
     json j;
     j["schemaVersion"] = kGraphSchemaVersion;
     j["name"] = graph.GetName();
+    if (!graph.GetTarget().empty()) j["target"] = graph.GetTarget();
     j["nodeTypes"] = json::array();
     j["nodes"] = json::array();
     j["connections"] = json::array();
@@ -303,6 +304,7 @@ void LoadIntoGraph(Graph& graph, std::string_view jsonText) {
     const json j = json::parse(jsonText);
 
     graph.SetName(j.value("name", graph.GetName()));
+    graph.SetTarget(j.value("target", graph.GetTarget()));
 
     /* Every item that fails to attach to the graph is collected with its JSON
      * id and reported in one loud error at the end.  Silently dropping an

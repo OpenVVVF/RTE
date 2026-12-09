@@ -270,6 +270,7 @@ bool WriteBuildInfo(const std::filesystem::path& generatedDir,
                                {"graph_hash", hashText.str()},
                                {"nodes", nlohmann::json::array()},
                                {"signals", nlohmann::json::array()}};
+    if (!graph.GetTarget().empty()) manifest["target"] = graph.GetTarget();
     for (const auto& node : graph.GetNodes()) {
         manifest["nodes"].push_back({{"id", node.id}, {"type", node.type},
                                       {"domain", node.domain}});

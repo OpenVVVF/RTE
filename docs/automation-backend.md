@@ -96,9 +96,12 @@ remains available for simulator development and emits a warning when run.
 ### TI C2000 / F28379D
 
 A base image can provide `rte_target.json` to select its toolchain, CMake build
-target, executable/binary artifact names, flash family, and debug connection.
-Images without this file retain the STM32 `STM32CubeMX` defaults. The F28379D
-descriptor selects `ti-c2000`, `F28379D.out`, and the `c2000` flash family.
+target, executable/binary artifact names, flash family, debug connection, and
+runtime protocol/baud/serial match. Graphs optionally persist the target ID;
+targetless images and graphs retain the STM32 `STM32CubeMX` defaults. The
+F28379D descriptor selects `ti-c2000`, `F28379D.out`, and the `c2000` flash
+family. Studio's Build → Target menu edits the graph target, and F5 performs
+target-aware generate/build/flash.
 
 Install C2000 CGT 25.11.1.LTS and C2000Ware 26.02.00.00 into `.tools/` with
 `Tools/install_c2000_toolchain.sh` on Linux x64 or macOS x64/arm64, or
@@ -121,9 +124,20 @@ operations through automation.
 
 The base image runs CPU1 only. ePWM1 triggers all ADC SOCs and dispatches
 `tim_isr` at 20 kHz; `app_loop` runs at 1 kHz. GPIO0-23 are ePWM outputs,
-GPIO42/43 are the 115200-baud USB SCI link, and GPIO31/34 are the LEDs. IVP
-uses an explicit-octet C28x wire adapter because C2000 `char` is 16 bits. Signal
-definitions repeat once per second so a host can attach after boot.
+GPIO42/43 are the USB SCI link, and GPIO31/34 are the LEDs. Studio uses a
+921600-baud host setting; the device divider runs at about 892.9 kBd (3.1%
+mismatch) because requesting 921600 directly selects an unusable 1.0417 MBd
+divider. TX is interrupt driven with bounded queues and whole-frame drop
+accounting; device-to-host commands use ASCII lines.
+
+External Mode publishes 100 Hz scoped float telemetry, string metadata
+(`fw_manifest`, `fw_graph`, `fw_graph_hash`, `control_state`), and console
+replies. Graph identity repeats every five seconds. `control` provides safe
+idle/start/stop/reset, `var` provides live `Values.Var` get/set/list, and
+`scope` controls subscriptions. `trace` arms/triggers/reads a bounded circular
+buffer of 256 four-channel samples at 20 kHz; reads are limited to eight samples
+per command. IVP uses an explicit-octet C28x wire adapter because C2000 `char`
+is 16 bits.
 
 The C2000 compiler accepts C++03. Generated domain scaffolding avoids newer
 syntax, and C2000 builds substitute scalar storage for Au quantities. The

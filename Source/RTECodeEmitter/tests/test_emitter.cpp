@@ -646,13 +646,19 @@ TEST(Emitter, C2000LaunchPadExampleEmitsAllPeripheralBlocks) {
     EXPECT_NE(app.find("platform_c2000_gpio_configure"), std::string::npos);
     EXPECT_NE(app.find("platform_c2000_gpio_read"), std::string::npos);
     EXPECT_NE(app.find("platform_c2000_gpio_write"), std::string::npos);
+    EXPECT_NE(app.find("set_Duty_stored"), std::string::npos);
+    EXPECT_NE(app.find("g_app_loop_vars"), std::string::npos);
     const auto tim = ReadFile(output / "generated/domain_tim_isr_generated.cpp");
     EXPECT_NE(tim.find("platform_c2000_epwm_write"), std::string::npos);
+    EXPECT_NE(tim.find("platform_c2000_trace_capture"), std::string::npos);
     EXPECT_NE(tim.find("BridgeDutyPwm.load()"), std::string::npos);
     const auto main = ReadFile(output / "src/main.cpp");
     EXPECT_NE(main.find("app::TimIsrStep(appState.tim_isr);"), std::string::npos);
     EXPECT_NE(main.find("app::AppLoopStep(appState.app_loop);"), std::string::npos);
     EXPECT_TRUE(std::filesystem::exists(output / "rte_target.json"));
     EXPECT_TRUE(std::filesystem::exists(output / "F28379D.ccxml"));
+    const auto buildInfo = ReadFile(output / "generated/rte_build_info.h");
+    EXPECT_NE(buildInfo.find("\\\"target\\\":\\\"ti-c2000-f28379d-launchpad\\\""),
+              std::string::npos);
     std::filesystem::remove_all(output);
 }

@@ -34,7 +34,10 @@ TEST(TargetConfig, ReadsC2000BuildAndFlashMetadata) {
         "executable_artifact": "F28379D.out",
         "binary_artifact": "F28379D.bin",
         "flash_target": "c2000",
-        "connection_file": "F28379D.ccxml"
+        "connection_file": "F28379D.ccxml",
+        "protocol": "ivp",
+        "baud": 921600,
+        "serial_match": "XDS100"
     })";
 
     RTEAutomation::TargetConfig target;
@@ -47,6 +50,14 @@ TEST(TargetConfig, ReadsC2000BuildAndFlashMetadata) {
     EXPECT_EQ(target.binaryArtifact, "F28379D.bin");
     EXPECT_EQ(target.flashTarget, "c2000");
     EXPECT_EQ(target.connectionFile, "F28379D.ccxml");
+    EXPECT_EQ(target.protocol, "ivp");
+    EXPECT_EQ(target.baud, 921600);
+    EXPECT_EQ(target.serialMatch, "XDS100");
+    const auto nested = root / "Images/C2000/F28379D";
+    std::filesystem::create_directories(nested);
+    std::filesystem::copy_file(root / "rte_target.json", nested / "rte_target.json");
+    EXPECT_EQ(RTEAutomation::FindTargetBase(root, "f28379d"), nested);
+    EXPECT_TRUE(RTEAutomation::FindTargetBase(root, "missing").empty());
     std::filesystem::remove_all(root);
 }
 

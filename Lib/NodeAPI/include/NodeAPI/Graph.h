@@ -108,6 +108,9 @@ public:
     const std::string& GetName() const { return name_; }
     void SetName(std::string name) { name_ = std::move(name); }
 
+    const std::string& GetTarget() const { return target_; }
+    void SetTarget(std::string target) { target_ = std::move(target); }
+
 private:
     bool NodeIdTaken(const std::string& nodeId) const;
     std::size_t CountInstances(const std::string& typeId) const;
@@ -119,6 +122,7 @@ private:
     bool ConsumerHasBridge(const PortRef& ref) const;
 
     std::string name_;
+    std::string target_;
     std::vector<NodeType> nodeTypes_;
     std::vector<Node> nodes_;
     std::vector<Connection> connections_;

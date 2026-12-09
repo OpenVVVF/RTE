@@ -47,6 +47,8 @@ TEST(C2000Wire, DefineAndDataBuildersMatchHostBuilders) {
     ivp_c2000_define_begin(&actual_define_builder, actual_define, 64);
     ASSERT_EQ(ivp_telemetry_define_add_f32(&expected_define_builder, 7, "adc_a0", 6), IVP_OK);
     ASSERT_TRUE(ivp_c2000_define_add_f32(&actual_define_builder, 7, "adc_a0", 6));
+    ASSERT_EQ(ivp_telemetry_define_add_str(&expected_define_builder, 8, "print", 5), IVP_OK);
+    ASSERT_TRUE(ivp_c2000_define_add_str(&actual_define_builder, 8, "print", 5));
     ASSERT_EQ(actual_define_builder.len, expected_define_builder.len);
     for (std::size_t i = 0; i < expected_define_builder.len; ++i) {
         EXPECT_EQ(actual_define[i], expected_define[i]) << i;
@@ -61,6 +63,10 @@ TEST(C2000Wire, DefineAndDataBuildersMatchHostBuilders) {
     ivp_c2000_data_begin(&actual_data_builder, actual_data, 32);
     ASSERT_EQ(ivp_telemetry_data_add_f32(&expected_data_builder, 7, 1.0f), IVP_OK);
     ASSERT_TRUE(ivp_c2000_data_add_f32(&actual_data_builder, 7, 1.0f));
+    ASSERT_EQ(ivp_telemetry_data_add_str_frag(&expected_data_builder, 8, IVP_SF_COMPLETE,
+                                              "ok", 2), IVP_OK);
+    ASSERT_TRUE(ivp_c2000_data_add_str_frag(&actual_data_builder, 8, IVP_SF_COMPLETE,
+                                            "ok", 2));
     ASSERT_EQ(actual_data_builder.len, expected_data_builder.len);
     for (std::size_t i = 0; i < expected_data_builder.len; ++i) {
         EXPECT_EQ(actual_data[i], expected_data[i]) << i;

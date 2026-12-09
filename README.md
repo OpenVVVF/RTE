@@ -174,9 +174,11 @@ manifest under the user cache (`~/.cache/rte/projects/...` on Linux,
 ## Build the TI C2000 firmware
 
 The initial C2000 target is CPU1 on the LAUNCHXL-F28379D. It provides
-`C2000.AdcIn`, `C2000.DacOut`, `C2000.EpwmOut`, `C2000.GpioIn`, and
-`C2000.GpioOut` templates, a 20 kHz ePWM-synchronous `tim_isr` domain, a 1 kHz
-`app_loop`, and IVP telemetry on the LaunchPad USB UART at 115200 baud.
+`C2000.AdcIn`, `C2000.DacOut`, `C2000.EpwmOut`, `C2000.GpioIn`,
+`C2000.GpioOut`, and `C2000.TraceCapture` templates, a 20 kHz ePWM-synchronous
+`tim_isr` domain, a 1 kHz `app_loop`, and 100 Hz External Mode telemetry. The
+USB UART uses a 921600-baud host setting; the C2000 divider produces about
+892.9 kBd, a measured-working 3.1% mismatch on the XDS100v2 link.
 
 Install the pinned compiler and C2000Ware into the project-local `.tools/`
 directory (Linux x64 and macOS x64/arm64):
@@ -196,6 +198,34 @@ change is required. Flashing additionally requires TI UniFlash/DSLite.
     --templates Assets/NodeTemplates
 ./build/bin/rte flash --target c2000 --firmware <printed-artifact-dir>/F28379D.out
 ```
+
+Open the graph in Studio normally. Its persistent target selects the base image,
+IVP protocol, baud, and unique XDS100 serial port automatically. **Build →
+Target** changes this selection; **Generate and Flash (F5)** builds the `.out`,
+stages the `.ccxml`, and flashes through DSLite.
+
+```bash
+./build/bin/RTEStudio Assets/Examples/c2000_f28379d_launchpad.json
+```
+
+Runtime auto-applies the C2000 plot layout and subscribes only to visible
+signals. Graph identity is verified from the running manifest. PWM starts idle;
+use the C2000 Start/Stop buttons or the Runtime console. Useful console commands:
+
+```text
+control start|stop|status|reset
+var list
+var set Duty 0.5
+var get Duty
+scope all|none|list
+trace arm
+trace trigger
+trace status
+trace read 0 8
+```
+
+The trace stores 256 pre-trigger samples of four channels at 20 kHz and freezes
+on trigger or fault. Runtime tuning updates `Values.Var` state without rebuilding.
 
 The build stages the matching XDS100v2 `.ccxml` beside the `.out`; use
 `--connection FILE` or `RTE_DSLITE` for custom installations. GPIO0–23 are

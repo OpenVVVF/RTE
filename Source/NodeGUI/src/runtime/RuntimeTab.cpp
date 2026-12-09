@@ -28,6 +28,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+
 namespace NodeGUI::runtime {
 
 namespace {
@@ -45,6 +47,13 @@ bool LayoutIsEmpty(const std::array<QStringList, 3>& sets) {
         }
     }
     return true;
+}
+
+bool LayoutHasC2000Signals(const std::array<QStringList, 3>& sets) {
+    for (const auto& list : sets)
+        for (const auto& key : list)
+            if (key.startsWith(QStringLiteral("c2000_"))) return true;
+    return false;
 }
 
 }  // namespace
@@ -90,6 +99,14 @@ std::array<QStringList, 3> RuntimeTab::BuiltinNativeFocLayout() {
     }};
 }
 
+std::array<QStringList, 3> RuntimeTab::BuiltinC2000Layout() {
+    return {{
+        QStringList{QStringLiteral("c2000_adc_a0")},
+        QStringList{QStringLiteral("c2000_adc_a0_raw")},
+        QStringList{QStringLiteral("control_outputs_enabled")},
+    }};
+}
+
 void RuntimeTab::EnsureBuiltinPresets() {
     auto settings = MakeSettings();
     const bool hasSpwm = settings.contains(QStringLiteral("runtime/presets/SPWM"));
@@ -129,14 +146,20 @@ void RuntimeTab::EnsureBuiltinPresets() {
     settings.setValue(QStringLiteral("runtime/recent"), recent);
 }
 
-void RuntimeTab::ApplyLayoutIfEmpty(const std::array<QStringList, 3>& layout) {
-    if (!LayoutIsEmpty(signalTablePanel_->GraphSignalSets())) {
+void RuntimeTab::ApplyLayoutIfEmpty(const std::array<QStringList, 3>& layout,
+                                    bool force) {
+    if (!force && !LayoutIsEmpty(signalTablePanel_->GraphSignalSets())) {
         return;
     }
     signalTablePanel_->SetGraphSignalSets(layout);
     if (layout == BuiltinFocLayout() || layout == BuiltinNativeFocLayout()) {
         ApplyFocViewWindows();
         presetStatus_->setText(QStringLiteral("applied FOC plot layout"));
+    } else if (layout == BuiltinC2000Layout()) {
+        const QSignalBlocker blockSignals(signalTablePanel_);
+        signalTablePanel_->SetViewSeconds(1.0);
+        telemetryPanel_->SetGraphViewSeconds({1.0, 1.0, 1.0});
+        presetStatus_->setText(QStringLiteral("applied C2000 plot layout"));
     } else {
         ApplySpwmViewWindows();
         presetStatus_->setText(QStringLiteral("applied SPWM plot layout"));
@@ -158,6 +181,22 @@ void RuntimeTab::ApplyFocViewWindows() {
     const QSignalBlocker blockSignals(signalTablePanel_);
     signalTablePanel_->SetViewSeconds(0.5);
     telemetryPanel_->SetGraphViewSeconds({0.5, 0.5, 0.5});
+}
+
+void RuntimeTab::UpdateDeviceScope() {
+    if (!device_scope_enabled_) return;
+    QStringList selected;
+    const auto& available = controller_->Store().SignalNames();
+    for (const auto& set : signalTablePanel_->GraphSignalSets()) {
+        for (const auto& key : set)
+            if (std::find(available.begin(), available.end(), key.toStdString()) != available.end()
+                && !selected.contains(key))
+                selected.push_back(key);
+    }
+    if (selected.isEmpty()) return;
+    controller_->SendCommandRaw("scope none", "ui");
+    for (const auto& key : selected)
+        controller_->SendCommandRaw("scope add " + key.toStdString(), "ui");
 }
 
 RuntimeTab::RuntimeTab(RuntimeController* controller, QWidget* parent)
@@ -278,6 +317,20 @@ RuntimeTab::RuntimeTab(RuntimeController* controller, QWidget* parent)
     focButton->setToolTip(QStringLiteral("Apply the FOC plot layout"));
     connect(focButton, &QPushButton::clicked, this, &RuntimeTab::OnLoadBuiltinFoc);
     presetRow->addWidget(focButton);
+    c2000StartButton_ = new QPushButton(QStringLiteral("Start C2000"), this);
+    c2000StartButton_->setToolTip(QStringLiteral("Enable C2000 graph PWM outputs"));
+    c2000StartButton_->hide();
+    connect(c2000StartButton_, &QPushButton::clicked, this, [this] {
+        controller_->SendCommand("control start");
+    });
+    presetRow->addWidget(c2000StartButton_);
+    c2000StopButton_ = new QPushButton(QStringLiteral("Stop C2000"), this);
+    c2000StopButton_->setToolTip(QStringLiteral("Disable C2000 graph PWM outputs"));
+    c2000StopButton_->hide();
+    connect(c2000StopButton_, &QPushButton::clicked, this, [this] {
+        controller_->SendCommand("control stop");
+    });
+    presetRow->addWidget(c2000StopButton_);
     presetStatus_ = new QLabel(this);
     presetRow->addWidget(presetStatus_);
     presetRow->addStretch(1);
@@ -296,6 +349,8 @@ RuntimeTab::RuntimeTab(RuntimeController* controller, QWidget* parent)
             telemetryPanel_, &TelemetryPanel::SetGraphSignals);
     connect(signalTablePanel_, &SignalTablePanel::viewSecondsChanged,
             telemetryPanel_, &TelemetryPanel::SetViewSeconds);
+    connect(signalTablePanel_, &SignalTablePanel::graphSignalsChanged,
+            this, [this](const std::array<QStringList, 3>&) { UpdateDeviceScope(); });
 
     connect(controller_, &RuntimeController::storeChanged,
             this, &RuntimeTab::OnStoreChanged);
@@ -311,7 +366,18 @@ void RuntimeTab::OnStoreChanged() {
         // are present. SPWM demo graphs do not, so duty_u triggers the SPWM
         // layout. Only auto-applies while the layout is still untouched.
         float probe = 0.0f;
-        if (controller_->Store().LatestValue("cg_id_a", probe)) {
+        if (controller_->Store().LatestValue("c2000_adc_a0", probe)) {
+            const bool enableScope = !device_scope_enabled_;
+            ApplyLayoutIfEmpty(BuiltinC2000Layout(),
+                               !LayoutHasC2000Signals(signalTablePanel_->GraphSignalSets()));
+            if (enableScope) {
+                device_scope_enabled_ = true;
+                c2000StartButton_->show();
+                c2000StopButton_->show();
+                UpdateDeviceScope();
+            }
+            applied_builtin_layout_ = true;
+        } else if (controller_->Store().LatestValue("cg_id_a", probe)) {
             ApplyLayoutIfEmpty(BuiltinFocLayout());
             applied_builtin_layout_ = true;
         } else if (controller_->Store().LatestValue("foc_id", probe)) {

@@ -62,6 +62,7 @@ RuntimeController::RuntimeController(QString port,
                                      Protocol protocol,
                                      QString tcpHost,
                                      int tcpPort,
+                                     int serialBaud,
                                      QObject* parent)
     : QObject(parent)
     , port_(std::move(port))
@@ -69,8 +70,10 @@ RuntimeController::RuntimeController(QString port,
     , tcpPort_(tcpPort)
     , simulate_(simulate)
     , protocol_(protocol)
+    , serialBaudOverride_(serialBaud)
     , startTime_(std::chrono::steady_clock::now()) {
-    serialBaud_ = SerialBaudForPort(port_, protocol_);
+    serialBaud_ = serialBaudOverride_ > 0 ? serialBaudOverride_
+                                          : SerialBaudForPort(port_, protocol_);
     legacyClient_.onF32 = [this](const std::string& key, float value, float tsec) {
         Push(QueuedF32{key, value, tsec});
     };
@@ -164,7 +167,7 @@ void RuntimeController::StartActiveLink() {
     } else if (protocol_ == Protocol::Legacy) {
         legacyClient_.start(port_.toStdString(), serialBaud_);
     } else {
-        ivpClient_.start(port_.toStdString());
+        ivpClient_.start(port_.toStdString(), serialBaud_);
     }
 }
 
@@ -228,7 +231,8 @@ void RuntimeController::SetPort(const QString& port) {
         StopActiveLink();
     }
     port_ = normalized;
-    serialBaud_ = SerialBaudForPort(port_, protocol_);
+    serialBaud_ = serialBaudOverride_ > 0 ? serialBaudOverride_
+                                          : SerialBaudForPort(port_, protocol_);
     if (restartSerial) {
         StartActiveLink();
     }
@@ -330,7 +334,7 @@ void RuntimeController::ResumeAfterFlash() {
     } else if (protocol_ == Protocol::Legacy) {
         legacyClient_.resume();
     } else {
-        ivpClient_.start(port_.toStdString());
+        ivpClient_.start(port_.toStdString(), serialBaud_);
     }
 }
 

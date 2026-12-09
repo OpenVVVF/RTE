@@ -60,12 +60,15 @@ private:
     static std::array<QStringList, 3> BuiltinSpwmLayout();
     static std::array<QStringList, 3> BuiltinFocLayout();
     static std::array<QStringList, 3> BuiltinNativeFocLayout();
+    static std::array<QStringList, 3> BuiltinC2000Layout();
     void EnsureBuiltinPresets();
-    void ApplyLayoutIfEmpty(const std::array<QStringList, 3>& layout);
+    void ApplyLayoutIfEmpty(const std::array<QStringList, 3>& layout,
+                            bool force = false);
     void ApplySpwmViewWindows();
     void ApplyFocViewWindows();
 
     void RefreshRecentCombo();
+    void UpdateDeviceScope();
 
     RuntimeController* controller_;
     FramKeysManager* framKeysManager_ = nullptr;
@@ -76,6 +79,9 @@ private:
     QLineEdit* presetNameEdit_ = nullptr;
     QComboBox* recentCombo_ = nullptr;
     QLabel* presetStatus_ = nullptr;
+    QPushButton* c2000StartButton_ = nullptr;
+    QPushButton* c2000StopButton_ = nullptr;
+    bool device_scope_enabled_ = false;
     TelemetryPanel* telemetryPanel_ = nullptr;
     SignalTablePanel* signalTablePanel_ = nullptr;
     ConsolePanel* consolePanel_ = nullptr;

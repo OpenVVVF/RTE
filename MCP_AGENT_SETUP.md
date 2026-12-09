@@ -187,6 +187,13 @@ no coprocessor reflash is needed.
   Complete graph resources can exceed the MCP context budget and will be withheld with
   instructions to use the query tool. `rte_generate` and `rte_build` create
   firmware artifacts and return a bounded result instead of compiler progress.
+- For the F28379D, open `Assets/Examples/c2000_f28379d_launchpad.json` in Studio
+  or build it with `Images/C2000/F28379D` as the base source. The target selects
+  IVP at a 921600-baud host setting automatically. Runtime commands are
+  `control start|stop|status|reset`, `var list|get|set`, `scope all|none|list`,
+  and `trace arm|trigger|status|read`. Trace reads return at most eight samples;
+  use offsets rather than requesting an unbounded dump. C2000 PWM starts idle.
+  Graph name/hash/manifest telemetry verifies that the host and firmware match.
 - Use `rte_bridge_ports` to find the Gen7 `if00` UART bridge and `if02`
   coprocessor control port. Use `rte_device_mode` for a read only mode check.
   The Gen7 application UART is 921600 8N1; the main MCU ROM bootloader uses

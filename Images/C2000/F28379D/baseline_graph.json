@@ -1,5 +1,6 @@
 {
   "name": "f28379d_baseline",
+  "target": "ti-c2000-f28379d-launchpad",
   "nodeTypes": [],
   "nodes": [
     {

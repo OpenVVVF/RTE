@@ -6,5 +6,8 @@
   "executable_artifact": "F28379D.out",
   "binary_artifact": "F28379D.bin",
   "flash_target": "c2000",
-  "connection_file": "F28379D.ccxml"
+  "connection_file": "F28379D.ccxml",
+  "protocol": "ivp",
+  "baud": 921600,
+  "serial_match": "XDS100"
 }

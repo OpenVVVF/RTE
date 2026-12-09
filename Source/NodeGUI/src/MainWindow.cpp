@@ -14,8 +14,10 @@
 
 #include <RTEAutomation/CachePaths.h>
 #include <RTEAutomation/Platform.h>
+#include <RTEAutomation/Target.h>
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCursor>
@@ -468,16 +470,31 @@ void MainWindow::ShutdownSimRunner() {
     simRunner_->Shutdown();
 }
 
+std::string MainWindow::GraphTargetId() const {
+    return graphScene_ ? graphScene_->Graph().GetTarget() : std::string{};
+}
+
+std::filesystem::path MainWindow::GraphTargetBase() const {
+    const auto target = GraphTargetId();
+    if (target.empty()) return {};
+    if (const auto installed = InstalledResourceRoot(); !installed.empty()) {
+        if (auto base = RTEAutomation::FindTargetBase(installed, target); !base.empty())
+            return base;
+    }
+    return RTEAutomation::FindTargetBase(ProjectRoot(), target);
+}
+
 void MainWindow::SetupRuntime(const QString& serialPort,
                               bool simulate,
                               runtime::Protocol protocol,
                               const QString& tcpHost,
-                              int tcpPort) {
+                              int tcpPort,
+                              int serialBaud) {
     const QString effectiveSerialPort =
         serialPort.trimmed().isEmpty() ? preferences_.serialPort : serialPort.trimmed();
     preferences_.serialPort = effectiveSerialPort;
     runtimeController_ = std::make_unique<runtime::RuntimeController>(
-        effectiveSerialPort, simulate, protocol, tcpHost, tcpPort);
+        effectiveSerialPort, simulate, protocol, tcpHost, tcpPort, serialBaud);
     localSessionServer_ = std::make_unique<runtime::LocalSessionServer>(
         runtimeController_->Store(), this);
 
@@ -876,6 +893,32 @@ void MainWindow::SetupMenu() {
             this, &MainWindow::OnPreferences);
 
     QMenu* buildMenu = menuBar()->addMenu(QStringLiteral("&Build"));
+
+    QMenu* targetMenu = buildMenu->addMenu(QStringLiteral("Target"));
+    auto* targetGroup = new QActionGroup(targetMenu);
+    targetGroup->setExclusive(true);
+    QAction* defaultTarget = targetMenu->addAction(QStringLiteral("Existing / default"));
+    QAction* c2000Target = targetMenu->addAction(QStringLiteral("TI F28379D LaunchPad"));
+    defaultTarget->setCheckable(true);
+    c2000Target->setCheckable(true);
+    targetGroup->addAction(defaultTarget);
+    targetGroup->addAction(c2000Target);
+    connect(targetMenu, &QMenu::aboutToShow, this, [this, defaultTarget, c2000Target] {
+        const bool c2000 = GraphTargetId() == "ti-c2000-f28379d-launchpad";
+        defaultTarget->setChecked(!c2000);
+        c2000Target->setChecked(c2000);
+    });
+    connect(defaultTarget, &QAction::triggered, this, [this] {
+        graphScene_->SetTarget({});
+        RecordHistorySnapshot();
+        UpdateStatus();
+    });
+    connect(c2000Target, &QAction::triggered, this, [this] {
+        graphScene_->SetTarget("ti-c2000-f28379d-launchpad");
+        RecordHistorySnapshot();
+        UpdateStatus();
+    });
+    buildMenu->addSeparator();
 
     generateAction_ = buildMenu->addAction(QStringLiteral("&Generate Code"));
     RegisterShortcut(generateAction_,
@@ -1514,8 +1557,21 @@ void MainWindow::StartBuildCommand(BuildCommand command) {
         absoluteGraphPath.toStdString(), preferences_.firmwareBuildType.toStdString());
     const std::filesystem::path firmwareBuildDir = workspace.build;
     const std::filesystem::path firmwareSourceDir = workspace.generated;
-    const std::filesystem::path firmwareBinary =
-        workspace.artifacts / "STM32CubeMX.bin";
+    std::filesystem::path firmwareBaseDir = GraphTargetBase();
+    if (firmwareBaseDir.empty())
+        firmwareBaseDir = FirmwareBaseDirForGraph(absoluteGraphPath.toStdString());
+    RTEAutomation::TargetConfig target;
+    std::string targetError;
+    if (!RTEAutomation::LoadTargetConfig(firmwareBaseDir, target, targetError)) {
+        AppendBuildLog(QStringLiteral("\n[error] %1\n")
+                           .arg(QString::fromStdString(targetError)));
+        return;
+    }
+    const std::filesystem::path firmwareBinary = workspace.artifacts /
+        (target.flashTarget == "c2000" ? target.executableArtifact : target.binaryArtifact);
+    pendingFlashTarget_ = QString::fromStdString(target.flashTarget);
+    pendingConnection_ = target.connectionFile.empty()
+        ? QString{} : QString::fromStdString((workspace.artifacts / target.connectionFile).string());
 
     QString operationName;
     switch (command) {
@@ -1555,9 +1611,6 @@ void MainWindow::StartBuildCommand(BuildCommand command) {
         return;
     }
 
-    const std::filesystem::path firmwareBaseDir =
-        FirmwareBaseDirForGraph(absoluteGraphPath.toStdString());
-
     QStringList arguments{
         QStringLiteral("--format"), QStringLiteral("jsonl"),
         command == BuildCommand::Generate ? QStringLiteral("generate")
@@ -1595,12 +1648,15 @@ void MainWindow::StartCliFlash(const QString& firmwarePath) {
     runtimeController_->SuspendForFlash();
     cliStage_ = CliStage::Flash;
     cliOutputBuffer_.clear();
-    const QStringList arguments{
+    QStringList arguments{
         QStringLiteral("--format"), QStringLiteral("jsonl"),
         QStringLiteral("flash"), QStringLiteral("--firmware"), firmwarePath,
-        QStringLiteral("--serial"), runtimeController_->Port(),
-        QStringLiteral("--auto-gpio"),
+        QStringLiteral("--target"), pendingFlashTarget_,
     };
+    if (pendingFlashTarget_ == QStringLiteral("main"))
+        arguments << QStringLiteral("--serial") << runtimeController_->Port();
+    if (!pendingConnection_.isEmpty())
+        arguments << QStringLiteral("--connection") << pendingConnection_;
     statusBar()->showMessage(QStringLiteral("Flashing firmware..."));
     buildProcess_->start(RteCliPath(), arguments);
 }
@@ -1627,10 +1683,16 @@ void MainWindow::HandleCliOutput() {
             AppendBuildLog(QStringLiteral("[%1] %2\n").arg(
                 object.value(QStringLiteral("phase")).toString(event), message));
         }
-        if (event == QStringLiteral("artifact")
-            && object.value(QStringLiteral("kind")).toString()
-                == QStringLiteral("firmware-bin")) {
-            pendingFirmwarePath_ = object.value(QStringLiteral("path")).toString();
+        if (event == QStringLiteral("artifact")) {
+            const QString kind = object.value(QStringLiteral("kind")).toString();
+            if (kind == QStringLiteral("flash-firmware")) {
+                pendingFirmwarePath_ = object.value(QStringLiteral("path")).toString();
+                pendingFlashTarget_ = object.value(QStringLiteral("flash_target")).toString();
+            } else if (kind == QStringLiteral("firmware-bin")) {
+                pendingFirmwarePath_ = object.value(QStringLiteral("path")).toString();
+            } else if (kind == QStringLiteral("flash-connection")) {
+                pendingConnection_ = object.value(QStringLiteral("path")).toString();
+            }
         }
     }
 }

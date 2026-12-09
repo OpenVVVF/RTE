@@ -16,6 +16,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 class QColor;
@@ -57,6 +58,7 @@ public:
     NodeGraphModel* Model() const { return model_.get(); }
 
     const NodeAPI::Graph& Graph() const { return graph_; }
+    void SetTarget(std::string target) { graph_.SetTarget(std::move(target)); }
 
     // Re-position all nodes into a left-to-right layered layout based on the
     // graph topology. Nodes are spaced so they do not overlap.

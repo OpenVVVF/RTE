@@ -1,5 +1,6 @@
 {
   "name": "c2000_f28379d_launchpad",
+  "target": "ti-c2000-f28379d-launchpad",
   "nodeTypes": [],
   "nodes": [
     {
@@ -12,11 +13,11 @@
     },
     {
       "id": "Duty",
-      "type": "Values.Constant",
-      "displayName": "DAC/PWM Duty",
+      "type": "Values.Var",
+      "displayName": "Live DAC/PWM Duty",
       "domain": "app_loop",
       "position": {"x": 0.0, "y": 180.0},
-      "parameters": {"Value": "0.25", "In": "0.25"}
+      "parameters": {"Stored": "0.25", "In": "0.25", "Set": "0"}
     },
     {
       "id": "DacA",
@@ -65,6 +66,30 @@
       "domain": "app_loop",
       "position": {"x": 260.0, "y": 80.0},
       "parameters": {"Key": "c2000_adc_a0"}
+    },
+    {
+      "id": "TraceAdc",
+      "type": "C2000.AdcIn",
+      "displayName": "Trace ADC A0",
+      "domain": "tim_isr",
+      "position": {"x": 0.0, "y": 560.0},
+      "parameters": {"Module": "0", "Channel": "0"}
+    },
+    {
+      "id": "TraceZero",
+      "type": "Values.Constant",
+      "displayName": "Trace Reference Zero",
+      "domain": "tim_isr",
+      "position": {"x": 0.0, "y": 700.0},
+      "parameters": {"Value": "0", "In": "0"}
+    },
+    {
+      "id": "Trace",
+      "type": "C2000.TraceCapture",
+      "displayName": "20 kHz Trace",
+      "domain": "tim_isr",
+      "position": {"x": 300.0, "y": 560.0},
+      "parameters": {}
     }
   ],
   "connections": [
@@ -80,21 +105,42 @@
     },
     {
       "id": "duty_dac",
-      "from": {"nodeId": "Duty", "portName": "Out"},
+      "from": {"nodeId": "Duty", "portName": "Value"},
       "to": {"nodeId": "DacA", "portName": "Normalized"}
     },
     {
       "id": "gpio_led",
       "from": {"nodeId": "Button", "portName": "Out"},
       "to": {"nodeId": "Led", "portName": "In"}
+    },
+    {
+      "id": "trace_adc_raw",
+      "from": {"nodeId": "TraceAdc", "portName": "Raw"},
+      "to": {"nodeId": "Trace", "portName": "Value0"}
+    },
+    {
+      "id": "trace_adc_normalized",
+      "from": {"nodeId": "TraceAdc", "portName": "Normalized"},
+      "to": {"nodeId": "Trace", "portName": "Value2"}
+    },
+    {
+      "id": "trace_zero",
+      "from": {"nodeId": "TraceZero", "portName": "Out"},
+      "to": {"nodeId": "Trace", "portName": "Value3"}
     }
   ],
   "bridges": [
     {
       "id": "duty_pwm",
       "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
-      "producer": {"nodeId": "Duty", "portName": "Out"},
+      "producer": {"nodeId": "Duty", "portName": "Value"},
       "consumer": {"nodeId": "Pwm1A", "portName": "Duty"}
+    },
+    {
+      "id": "duty_trace",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+      "producer": {"nodeId": "Duty", "portName": "Value"},
+      "consumer": {"nodeId": "Trace", "portName": "Value1"}
     }
   ]
 }

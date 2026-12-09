@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include <RTEAutomation/CachePaths.h>
+#include <RTEAutomation/Target.h>
 
 #include <QApplication>
 #include <QLockFile>
@@ -17,7 +18,7 @@ namespace {
 void PrintUsage(const char* exe) {
     std::cerr << "usage: " << exe
               << " [graph.json] [--serial <port>] [--tcp <host:port>] "
-                 "[--protocol legacy|ivp] [--simulate] [--sim-smoke]\n"
+                 "[--protocol legacy|ivp] [--baud <rate>] [--simulate] [--sim-smoke]\n"
               << "  --serial <port>      override the saved telemetry serial port\n"
               << "  --tcp <host:port>    connect InverterProtocol over TCP "
                  "(implies --protocol ivp)\n"
@@ -27,6 +28,8 @@ void PrintUsage(const char* exe) {
                  "supported)\n"
               << "  --protocol <mode>    wire protocol: 'legacy' (current firmware, default)\n"
               << "                       or 'ivp' (new InverterProtocol stack)\n"
+              << "  --baud <rate>        serial rate: 115200, 230400, 460800, or 921600;\n"
+              << "                       use --protocol ivp --baud 115200 for C2000\n"
               << "  --simulate           feed synthetic 100 Hz telemetry instead of the serial port\n"
               << "  --sim-smoke          headless Build & Run Simulation self-test: run the\n"
               << "                       graph (default: the HostSim SPWM demo) in the\n"
@@ -88,9 +91,11 @@ int main(int argc, char* argv[]) {
     QString serialPort;
     QString tcpHost;
     int tcpPort = 0;
+    int serialBaud = 0;
     bool simulate = false;
     bool simSmoke = false;
     auto protocol = NodeGUI::runtime::Protocol::Legacy;
+    bool protocolExplicit = false;
     std::string graphPath;
 
     for (int i = 1; i < argc; ++i) {
@@ -112,7 +117,9 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             protocol = NodeGUI::runtime::Protocol::Inverter;
+            protocolExplicit = true;
         } else if (arg == "--protocol") {
+            protocolExplicit = true;
             if (++i >= argc) {
                 PrintUsage(argv[0]);
                 return 1;
@@ -124,6 +131,25 @@ int main(int argc, char* argv[]) {
                 protocol = NodeGUI::runtime::Protocol::Inverter;
             } else {
                 std::cerr << "unknown protocol: " << mode << "\n";
+                PrintUsage(argv[0]);
+                return 1;
+            }
+        } else if (arg == "--baud") {
+            if (++i >= argc) {
+                PrintUsage(argv[0]);
+                return 1;
+            }
+            const std::string value = argv[i];
+            std::size_t consumed = 0;
+            try {
+                serialBaud = std::stoi(value, &consumed);
+            } catch (...) {
+                serialBaud = 0;
+            }
+            if (consumed != value.size() ||
+                (serialBaud != 115200 && serialBaud != 230400 &&
+                 serialBaud != 460800 && serialBaud != 921600)) {
+                std::cerr << "unsupported serial baud: " << value << "\n";
                 PrintUsage(argv[0]);
                 return 1;
             }
@@ -164,15 +190,34 @@ int main(int argc, char* argv[]) {
     }
 
     NodeGUI::MainWindow window;
-    window.SetupRuntime(serialPort, simulate, protocol, tcpHost, tcpPort);
-    window.showNormal();
-
     if (!graphPath.empty()) {
         if (!window.OpenGraph(graphPath)) {
             std::cerr << "Could not open graph: " << graphPath << std::endl;
             return 1;
         }
     }
+
+    const auto targetBase = window.GraphTargetBase();
+    if (!targetBase.empty()) {
+        RTEAutomation::TargetConfig target;
+        std::string targetError;
+        if (RTEAutomation::LoadTargetConfig(targetBase, target, targetError)) {
+            if (!protocolExplicit) {
+                if (target.protocol == "ivp")
+                    protocol = NodeGUI::runtime::Protocol::Inverter;
+                else if (target.protocol == "legacy")
+                    protocol = NodeGUI::runtime::Protocol::Legacy;
+            }
+            if (serialBaud == 0) serialBaud = target.baud;
+            if (serialPort.isEmpty() && tcpHost.isEmpty() && !simulate) {
+                serialPort = QString::fromStdString(RTEAutomation::DiscoverTargetSerial(target));
+            }
+        } else {
+            std::cerr << targetError << '\n';
+        }
+    }
+    window.SetupRuntime(serialPort, simulate, protocol, tcpHost, tcpPort, serialBaud);
+    window.showNormal();
 
     if (simSmoke) {
         // Defer into the event loop: the QCoreApplication::exit() on the PASS

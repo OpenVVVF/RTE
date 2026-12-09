@@ -537,6 +537,7 @@ TEST(Graph, FindPortLooksUpNodeType) {
 TEST(Serialization, RoundTrip) {
     Graph graph;
     graph.SetName("demo");
+    graph.SetTarget("ti-c2000-f28379d-launchpad");
     graph.AddNodeType(MakePiControllerType());
     graph.AddNodeType(MakeValueType());
     graph.AddNode(Node{.id = "source",
@@ -556,6 +557,7 @@ TEST(Serialization, RoundTrip) {
     const Graph loaded = LoadFromJson(json);
 
     EXPECT_EQ(loaded.GetName(), "demo");
+    EXPECT_EQ(loaded.GetTarget(), "ti-c2000-f28379d-launchpad");
     EXPECT_EQ(loaded.GetNodeTypes().size(), 2u);
     EXPECT_EQ(loaded.GetNodes().size(), 2u);
     EXPECT_EQ(loaded.GetConnections().size(), 1u);

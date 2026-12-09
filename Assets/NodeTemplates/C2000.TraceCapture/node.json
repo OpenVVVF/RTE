@@ -1,0 +1,17 @@
+{
+  "id": "C2000.TraceCapture",
+  "displayName": "C2000 Trace Capture",
+  "defaultName": "Trace",
+  "description": "Captures four scalar channels into the bounded 20 kHz External Mode trace buffer when armed.",
+  "maxInstances": 1,
+  "isEntryPoint": false,
+  "domain": "tim_isr",
+  "inputPorts": [
+    {"name": "Value0", "description": "Trace channel 0.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Value1", "description": "Trace channel 1.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Value2", "description": "Trace channel 2.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Value3", "description": "Trace channel 3.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+  ],
+  "outputPorts": [],
+  "parameterTypes": {}
+}

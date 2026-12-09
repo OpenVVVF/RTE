@@ -12,6 +12,7 @@ uint16_t platform_c2000_adc_read(uint16_t module, uint16_t channel);
 float platform_c2000_adc_read_normalized(uint16_t module, uint16_t channel);
 void platform_c2000_dac_write(uint16_t channel, float normalized);
 void platform_c2000_epwm_write(uint16_t module, uint16_t output, float normalized);
+void platform_c2000_trace_capture(float v0, float v1, float v2, float v3);
 void platform_c2000_gpio_configure(uint16_t pin, bool output, bool pullup);
 bool platform_c2000_gpio_read(uint16_t pin);
 void platform_c2000_gpio_write(uint16_t pin, bool value);

@@ -27,7 +27,13 @@ string(REPLACE "   .stack              : > RAMM1       PAGE = 1"
                "   .stack              : > RAMGS0      PAGE = 1"
                C2000_LINKER_CONTENTS "${C2000_LINKER_CONTENTS}")
 string(REPLACE "   .bss                : > RAMLS5,       PAGE = 1"
-               "   .bss                : >> RAMLS5 | RAMGS1 | RAMGS2, PAGE = 1"
+               "   .bss                : >> RAMLS5 | RAMGS1 | RAMGS2 | RAMGS3 | RAMGS4, PAGE = 1"
+               C2000_LINKER_CONTENTS "${C2000_LINKER_CONTENTS}")
+string(REPLACE "   .cinit              : > FLASHB      PAGE = 0, ALIGN(8)"
+               "   .cinit              : >> FLASHB | FLASHC | FLASHD | FLASHE PAGE = 0, ALIGN(8)"
+               C2000_LINKER_CONTENTS "${C2000_LINKER_CONTENTS}")
+string(REPLACE "   .init_array         : > FLASHB,       PAGE = 0,       ALIGN(8)"
+               "   .init_array         : >> FLASHB | FLASHC | FLASHD | FLASHE, PAGE = 0, ALIGN(8)"
                C2000_LINKER_CONTENTS "${C2000_LINKER_CONTENTS}")
 file(WRITE "${C2000_LINKER_CMD}" "${C2000_LINKER_CONTENTS}")
 set(C2000_DRIVERLIB_LIB "${C2000_DRIVERLIB_DIR}/ccs/Release/driverlib.lib")
@@ -42,6 +48,7 @@ add_executable(F28379D
     src/main.cpp
     src/board.cpp
     src/platform_api.cpp
+    src/external_mode.cpp
     src/telemetry.cpp
     "${IVP_CORE_DIR}/src/c2000_wire.c"
     "${C2000_DEVICE_DIR}/common/source/device.c"

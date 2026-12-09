@@ -23,9 +23,9 @@ class QTimer;
 namespace NodeGUI::runtime {
 
 // Which wire protocol the device speaks.
-//  Legacy   - the protocol the current firmware runs (ported from the old
-//             ImGui client). Default.
-//  Inverter - the new Lib/InverterProtocol stack (ivp), for future firmware.
+//  Legacy   - the Gen7/base-image protocol (ported from the old ImGui client).
+//             Default.
+//  Inverter - Lib/InverterProtocol (IVP), used by C2000 and HostSim.
 enum class Protocol {
     Legacy,
     Inverter,
@@ -50,6 +50,7 @@ public:
                       Protocol protocol = Protocol::Legacy,
                       QString tcpHost = {},
                       int tcpPort = 0,
+                      int serialBaud = 0,
                       QObject* parent = nullptr);
     ~RuntimeController() override;
 
@@ -134,6 +135,7 @@ private:
     bool simulate_ = false;
     Protocol protocol_;
     int serialBaud_ = 460800;
+    int serialBaudOverride_ = 0;
     bool suspended_ = false;
     bool linkOverride_ = false;
     QString overrideHost_;

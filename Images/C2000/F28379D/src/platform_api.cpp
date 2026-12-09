@@ -1,6 +1,7 @@
 #include "platform_api.h"
 
 #include "board.h"
+#include "external_mode.h"
 #include "telemetry.h"
 #include "driverlib.h"
 
@@ -43,6 +44,11 @@ static ConfigEntry* FindConfig(const char* key) {
 }
 
 void platform_pwm_set(float du, float dv, float dw) {
+    if (!RteExternalControlActive()) {
+        du = 0.0f;
+        dv = 0.0f;
+        dw = 0.0f;
+    }
     RteBoardEpwmWrite(1U, 1U, du * 0.01f);
     RteBoardEpwmWrite(2U, 1U, dv * 0.01f);
     RteBoardEpwmWrite(3U, 1U, dw * 0.01f);
@@ -61,7 +67,12 @@ void platform_c2000_dac_write(uint16_t channel, float normalized) {
 }
 
 void platform_c2000_epwm_write(uint16_t module, uint16_t output, float normalized) {
-    RteBoardEpwmWrite(module, output, normalized);
+    RteBoardEpwmWrite(module, output,
+                      RteExternalControlActive() ? normalized : 0.0f);
+}
+
+void platform_c2000_trace_capture(float v0, float v1, float v2, float v3) {
+    RteExternalTraceCapture(v0, v1, v2, v3);
 }
 
 void platform_c2000_gpio_configure(uint16_t pin, bool output, bool pullup) {
@@ -80,6 +91,7 @@ void platform_raise_fault(uint32_t source, uint16_t reason) {
     (void)source;
     (void)reason;
     g_critical_fault = true;
+    RteExternalOnFault();
     RteBoardTripAllPwms();
 }
 

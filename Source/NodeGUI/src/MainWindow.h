@@ -12,6 +12,7 @@
 #include <QPointer>
 #include <QVector>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -54,6 +55,8 @@ public:
     bool OpenGraph(const std::string& path);
 
     GraphScene* Scene() const { return graphScene_.get(); }
+    std::string GraphTargetId() const;
+    std::filesystem::path GraphTargetBase() const;
 
     // Adds the top-level Runtime and Firmware Update tabs, then starts the
     // telemetry client and authenticated local automation session. A non-empty
@@ -63,7 +66,8 @@ public:
                       bool simulate,
                       runtime::Protocol protocol = runtime::Protocol::Legacy,
                       const QString& tcpHost = {},
-                      int tcpPort = 0);
+                      int tcpPort = 0,
+                      int serialBaud = 0);
 
     // Headless self-test for the Build & Run Simulation path (the --sim-smoke
     // flag): starts the sim runner on graphPath without any dialog, waits for
@@ -217,6 +221,8 @@ private:
     BuildCommand activeBuildCommand_ = BuildCommand::Generate;
     QByteArray cliOutputBuffer_;
     QString pendingFirmwarePath_;
+    QString pendingFlashTarget_ = QStringLiteral("main");
+    QString pendingConnection_;
     QVector<ShortcutBinding> shortcutBindings_;
     AppPreferences preferences_;
     std::vector<std::string> undoHistory_;
