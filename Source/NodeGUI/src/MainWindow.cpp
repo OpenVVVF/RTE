@@ -1069,8 +1069,9 @@ void MainWindow::StartBuildCommand(BuildCommand command) {
 
     const bool shouldBuild = command != BuildCommand::Flash;
     const bool shouldFlash = command != BuildCommand::Generate;
+    const bool useRemoteFlash = preferences_.firmwareBaseImage == QStringLiteral("Images/Gen6FW");
 
-    if (shouldFlash) {
+    if (shouldFlash && useRemoteFlash) {
         if (!flashBackend_) {
             AppendBuildLog(QStringLiteral("\n[error] Flash service is not available.\n"));
             return;
@@ -1092,7 +1093,8 @@ void MainWindow::StartBuildCommand(BuildCommand command) {
 
     const QString buildKey = BuildKeyForGraph(currentPath_);
     const std::filesystem::path outputRoot =
-        projectRoot / "build" / "nodegui" / buildKey.toStdString();
+        projectRoot / "build" / "nodegui" / buildKey.toStdString() /
+        std::filesystem::path(preferences_.firmwareBaseImage.toStdString()).filename();
     const std::filesystem::path firmwareBuildDir = outputRoot / "firmware";
     const std::filesystem::path firmwareSourceDir = outputRoot / "firmware-src";
     const QString absoluteGraphPath =
@@ -1124,6 +1126,9 @@ void MainWindow::StartBuildCommand(BuildCommand command) {
     QStringList arguments;
     arguments << QStringLiteral("--graph")
               << absoluteGraphPath
+              << QStringLiteral("--base-src")
+              << QString::fromStdString(
+                     (projectRoot / preferences_.firmwareBaseImage.toStdString()).string())
               << QStringLiteral("--fw-build-dir")
               << QString::fromStdString(firmwareBuildDir.string())
               << QStringLiteral("--fw-src-dir")
@@ -1136,7 +1141,7 @@ void MainWindow::StartBuildCommand(BuildCommand command) {
     } else if (!shouldFlash) {
         arguments << QStringLiteral("--no-flash");
     }
-    if (shouldFlash) {
+    if (shouldFlash && useRemoteFlash) {
         arguments << QStringLiteral("--flash-url")
                   << QStringLiteral("http://%1:%2")
                          .arg(flashBackend_->Host())

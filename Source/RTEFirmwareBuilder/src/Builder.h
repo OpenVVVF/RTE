@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ImageManifest.h"
 #include "Toolchain.h"
 
 #include <RTELogger/Logger.h>
@@ -37,14 +38,17 @@ private:
     bool ValidateOptions(const BuilderOptions& options) const;
     bool RunEmitter(const BuilderOptions& options,
                     std::filesystem::path& effectiveFwSrc) const;
+    bool ProvisionImage(const BuilderOptions& options,
+                        const std::filesystem::path& fwSrc,
+                        const ImageManifest& manifest) const;
     bool Configure(const BuilderOptions& options,
                    const std::filesystem::path& fwSrc,
                    const ToolchainInfo& toolchain) const;
     bool Build(const BuilderOptions& options,
-               const std::filesystem::path& fwSrc,
+               const ImageManifest& manifest,
                const ToolchainInfo& toolchain) const;
     bool Verify(const BuilderOptions& options,
-                const std::filesystem::path& fwSrc,
+                const ImageManifest& manifest,
                 const ToolchainInfo& toolchain) const;
 
     bool RunCommand(const std::string& description,

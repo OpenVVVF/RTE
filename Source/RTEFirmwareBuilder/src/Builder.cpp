@@ -78,6 +78,18 @@ std::optional<std::filesystem::path> SelfExecutablePath() {
     return std::filesystem::canonical(buf.data());
 }
 
+std::filesystem::path FindProjectRoot(std::filesystem::path dir) {
+    dir = std::filesystem::absolute(dir);
+    for (int i = 0; i < 8 && !dir.empty(); ++i, dir = dir.parent_path()) {
+        if (std::filesystem::exists(dir / ".git") ||
+            (std::filesystem::is_directory(dir / "Images") &&
+             std::filesystem::is_directory(dir / "Tools"))) {
+            return dir;
+        }
+    }
+    return std::filesystem::current_path();
+}
+
 }  // namespace
 
 Builder::Builder(RTECodeEmitter::Logger& logger) : logger_(logger) {}
@@ -85,23 +97,42 @@ Builder::Builder(RTECodeEmitter::Logger& logger) : logger_(logger) {}
 bool Builder::Run(const BuilderOptions& options) {
     if (!ValidateOptions(options)) return false;
 
+    std::string manifestError;
+    const auto manifest = LoadImageManifest(options.fwSrc, manifestError);
+    if (!manifest) {
+        logger_.Error(manifestError);
+        return false;
+    }
+
     std::filesystem::path effectiveFwSrc = options.fwSrc;
 
     if (options.graphPath) {
         if (!RunEmitter(options, effectiveFwSrc)) return false;
     }
 
-    auto toolchain = DetectToolchain(effectiveFwSrc, options.toolchainMode, logger_);
+    const std::string toolchainMode = options.toolchainMode == "auto"
+        ? manifest->toolchain
+        : options.toolchainMode;
+    if (options.toolchainMode == "auto" || options.toolchainMode == manifest->toolchain) {
+        if (!ProvisionImage(options, effectiveFwSrc, *manifest)) return false;
+    }
+
+    auto toolchain = DetectToolchain(effectiveFwSrc, toolchainMode, logger_);
     if (!toolchain) {
-        logger_.Error("No usable ARM toolchain found. The firmware needs both "
-                      "arm-none-eabi-gcc and arm-none-eabi-g++. Options:\n"
-                      "  1. Run scripts/install_stm32_toolchain.sh to download the xPack toolchain "
-                      "     into a project-local .tools/ directory.\n"
-                      "  2. Install via your distro package manager, e.g.:\n"
-                      "       Debian/Ubuntu: sudo apt install gcc-arm-none-eabi\n"
-                      "       Fedora:        sudo dnf install arm-none-eabi-gcc-cs arm-none-eabi-gcc-cs-c++\n"
-                      "       Arch:          sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib\n"
-                      "  3. Use the xPack/Arm GNU toolchain and ensure its bin directory is in PATH.");
+        if (toolchainMode == "ti-c2000") {
+            logger_.Error("No usable TI C2000 toolchain found after image provisioning. "
+                          "Re-run with --verbosity debug for provisioning details.");
+        } else {
+            logger_.Error("No usable ARM toolchain found. The firmware needs both "
+                          "arm-none-eabi-gcc and arm-none-eabi-g++. Options:\n"
+                          "  1. Run Tools/install_stm32_toolchain.sh to download the xPack toolchain "
+                          "     into a project-local .tools/ directory.\n"
+                          "  2. Install via your distro package manager, e.g.:\n"
+                          "       Debian/Ubuntu: sudo apt install gcc-arm-none-eabi\n"
+                          "       Fedora:        sudo dnf install arm-none-eabi-gcc-cs arm-none-eabi-gcc-cs-c++\n"
+                          "       Arch:          sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib\n"
+                          "  3. Use the xPack/Arm GNU toolchain and ensure its bin directory is in PATH.");
+        }
         return false;
     }
 
@@ -111,10 +142,10 @@ bool Builder::Run(const BuilderOptions& options) {
     }
 
     if (!Configure(options, effectiveFwSrc, *toolchain)) return false;
-    if (!Build(options, effectiveFwSrc, *toolchain)) return false;
-    if (!Verify(options, effectiveFwSrc, *toolchain)) return false;
+    if (!Build(options, *manifest, *toolchain)) return false;
+    if (!Verify(options, *manifest, *toolchain)) return false;
 
-    logger_.Info("Firmware build completed successfully.");
+    logger_.Info("Firmware build completed successfully: " + manifest->name);
     return true;
 }
 
@@ -176,6 +207,24 @@ bool Builder::RunEmitter(const BuilderOptions& options,
     return true;
 }
 
+bool Builder::ProvisionImage(const BuilderOptions& options,
+                             const std::filesystem::path& fwSrc,
+                             const ImageManifest& manifest) const {
+    if (!manifest.provisionScript) return true;
+
+    const auto script = fwSrc / *manifest.provisionScript;
+    if (!std::filesystem::is_regular_file(script)) {
+        logger_.Error("Image provisioning script not found: " + script.string());
+        return false;
+    }
+    const auto cacheDir = FindProjectRoot(options.fwSrc) / ".tools";
+    logger_.Info("Ensuring dependencies for " + manifest.name +
+                 " (cache: " + cacheDir.string() + ")");
+    return RunCommand("Provisioning " + manifest.name,
+                      {"bash", script.string(), "--cache-dir", cacheDir.string()},
+                      options.dryRun);
+}
+
 bool Builder::Configure(const BuilderOptions& options,
                         const std::filesystem::path& fwSrc,
                         const ToolchainInfo& toolchain) const {
@@ -199,6 +248,10 @@ bool Builder::Configure(const BuilderOptions& options,
     args.push_back(generator);
     args.push_back("-DCMAKE_TOOLCHAIN_FILE=" + toolchain.toolchainFile.string());
     args.push_back("-DCMAKE_BUILD_TYPE=" + options.buildType);
+    if (toolchain.type == ToolchainType::TiC2000) {
+        args.push_back("-DC2000_CGT_ROOT=" + toolchain.compilerDir.parent_path().string());
+        args.push_back("-DC2000WARE_ROOT=" + toolchain.sdkDir.string());
+    }
 
     /* The emitted tree lives outside the repo: point the firmware at the
      * shared InverterProtocol library explicitly (default in the firmware
@@ -216,7 +269,7 @@ bool Builder::Configure(const BuilderOptions& options,
 }
 
 bool Builder::Build(const BuilderOptions& options,
-                    const std::filesystem::path& /*fwSrc*/,
+                    const ImageManifest& manifest,
                     const ToolchainInfo& toolchain) const {
     unsigned int concurrency = std::max(1u, std::thread::hardware_concurrency());
 
@@ -225,7 +278,7 @@ bool Builder::Build(const BuilderOptions& options,
     args.push_back("--build");
     args.push_back(options.buildDir.string());
     args.push_back("--target");
-    args.push_back("STM32CubeMX");
+    args.push_back(manifest.buildTarget);
     args.push_back("-j");
     args.push_back(std::to_string(concurrency));
 
@@ -233,10 +286,10 @@ bool Builder::Build(const BuilderOptions& options,
 }
 
 bool Builder::Verify(const BuilderOptions& options,
-                     const std::filesystem::path& /*fwSrc*/,
+                     const ImageManifest& manifest,
                      const ToolchainInfo& toolchain) const {
-    auto elf = options.buildDir / "STM32CubeMX.elf";
-    auto bin = options.buildDir / "STM32CubeMX.bin";
+    const auto elf = options.buildDir / manifest.elfArtifact;
+    const auto bin = options.buildDir / manifest.binArtifact;
 
     if (!std::filesystem::is_regular_file(elf)) {
         logger_.Error("Build did not produce expected ELF: " + elf.string());

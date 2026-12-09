@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "ti-6ph-f28379d",
+  "toolchain": "ti-c2000",
+  "build": {
+    "target": "Ti6PhFW",
+    "elf": "Ti6PhFW.out",
+    "bin": "Ti6PhFW.bin"
+  },
+  "provisioning": {
+    "script": "tools/provision.sh"
+  }
+}

@@ -58,6 +58,9 @@ AppPreferences LoadAppPreferences() {
     preferences.firmwareBuildType =
         settings.value(QStringLiteral("firmwareBuildType"),
                        QStringLiteral("Release")).toString();
+    preferences.firmwareBaseImage =
+        settings.value(QStringLiteral("firmwareBaseImage"),
+                       QStringLiteral("Images/Gen6FW")).toString();
     preferences.panMouseButton = static_cast<Qt::MouseButton>(
         settings.value(QStringLiteral("panMouseButton"),
                        static_cast<int>(Qt::MiddleButton)).toInt());
@@ -71,6 +74,13 @@ AppPreferences LoadAppPreferences() {
     };
     if (!supportedBuildTypes.contains(preferences.firmwareBuildType)) {
         preferences.firmwareBuildType = QStringLiteral("Release");
+    }
+    const QStringList supportedBaseImages = {
+        QStringLiteral("Images/Gen6FW"),
+        QStringLiteral("Images/Ti6PhFW"),
+    };
+    if (!supportedBaseImages.contains(preferences.firmwareBaseImage)) {
+        preferences.firmwareBaseImage = QStringLiteral("Images/Gen6FW");
     }
     if (!IsSupportedPanButton(preferences.panMouseButton)) {
         preferences.panMouseButton = Qt::MiddleButton;
@@ -91,6 +101,8 @@ void SaveAppPreferences(const AppPreferences& preferences) {
                       preferences.buildLogLineLimit);
     settings.setValue(QStringLiteral("firmwareBuildType"),
                       preferences.firmwareBuildType);
+    settings.setValue(QStringLiteral("firmwareBaseImage"),
+                      preferences.firmwareBaseImage);
     settings.setValue(QStringLiteral("panMouseButton"),
                       static_cast<int>(preferences.panMouseButton));
     settings.endGroup();
@@ -153,6 +165,17 @@ PreferencesDialog::PreferencesDialog(const AppPreferences& preferences,
 
     auto* buildPage = new QWidget(tabs);
     auto* buildLayout = new QFormLayout(buildPage);
+    baseImageCombo_ = new QComboBox(buildPage);
+    baseImageCombo_->addItem(QStringLiteral("Gen6 — STM32H723"),
+                             QStringLiteral("Images/Gen6FW"));
+    baseImageCombo_->addItem(QStringLiteral("TI 6-phase — TMS320F28379D"),
+                             QStringLiteral("Images/Ti6PhFW"));
+    const int baseImageIndex = baseImageCombo_->findData(preferences.firmwareBaseImage);
+    baseImageCombo_->setCurrentIndex(std::max(0, baseImageIndex));
+    baseImageCombo_->setToolTip(
+        QStringLiteral("Base firmware used for Generate and Flash operations"));
+    buildLayout->addRow(QStringLiteral("Target base image"), baseImageCombo_);
+
     buildTypeCombo_ = new QComboBox(buildPage);
     buildTypeCombo_->addItems({
         QStringLiteral("Release"),
@@ -264,6 +287,7 @@ AppPreferences PreferencesDialog::Preferences() const {
     preferences.undoHistoryLimit = undoHistoryLimitSpin_->value();
     preferences.buildLogLineLimit = buildLogLineLimitSpin_->value();
     preferences.firmwareBuildType = buildTypeCombo_->currentText();
+    preferences.firmwareBaseImage = baseImageCombo_->currentData().toString();
     preferences.panMouseButton = static_cast<Qt::MouseButton>(
         panMouseButtonCombo_->currentData().toInt());
     return preferences;

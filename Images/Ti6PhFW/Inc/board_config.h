@@ -1,0 +1,31 @@
+#pragma once
+
+#define TI6PH_PHASE_COUNT 6U
+#define TI6PH_XTAL_FREQUENCY_HZ 10000000U
+#define TI6PH_SYSCLK_FREQUENCY_HZ 200000000U
+#define TI6PH_PWM_FREQUENCY_HZ 20000U
+#define TI6PH_PWM_DEADBAND_CYCLES 100U
+#define TI6PH_ADC_REFERENCE_VOLTS 3.3f
+#define TI6PH_ADC_FULL_SCALE_COUNTS 4095.0f
+#define TI6PH_ADC_ACQUISITION_CYCLES 31U
+
+/* Zero disables engineering-unit reads for that channel. Raw counts and ADC-pin
+ * volts are always available. Set these from the board's analog front-end
+ * schematic and measured offsets before using closed-loop control. */
+#define TI6PH_CURRENT_A_PER_VOLT_IAS 0.0f
+#define TI6PH_CURRENT_A_PER_VOLT_IBS 0.0f
+#define TI6PH_CURRENT_A_PER_VOLT_ICS 0.0f
+#define TI6PH_CURRENT_A_PER_VOLT_IDS 0.0f
+#define TI6PH_CURRENT_A_PER_VOLT_IES 0.0f
+#define TI6PH_VOLTAGE_V_PER_VOLT_VAB 0.0f
+#define TI6PH_VOLTAGE_V_PER_VOLT_VBC 0.0f
+#define TI6PH_VOLTAGE_V_PER_VOLT_VDC 0.0f
+
+#define TI6PH_CURRENT_OFFSET_VOLTS_IAS 0.0f
+#define TI6PH_CURRENT_OFFSET_VOLTS_IBS 0.0f
+#define TI6PH_CURRENT_OFFSET_VOLTS_ICS 0.0f
+#define TI6PH_CURRENT_OFFSET_VOLTS_IDS 0.0f
+#define TI6PH_CURRENT_OFFSET_VOLTS_IES 0.0f
+#define TI6PH_VOLTAGE_OFFSET_VOLTS_VAB 0.0f
+#define TI6PH_VOLTAGE_OFFSET_VOLTS_VBC 0.0f
+#define TI6PH_VOLTAGE_OFFSET_VOLTS_VDC 0.0f

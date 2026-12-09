@@ -26,7 +26,8 @@ RTE/
 │   ├── Examples/           # Example NodeAPI graphs
 │   └── NodeTemplates/      # Reusable node types for GUI + codegen
 ├── Images/
-│   └── Gen6FW/             # STM32H7 base firmware image (HAL, startup, linker)
+│   ├── Gen6FW/             # STM32H7 base firmware image (HAL, startup, linker)
+│   └── Ti6PhFW/            # TMS320F28379D six-phase base image
 ├── Lib/
 │   ├── NodeAPI/            # Graph/node serialization and timing validation
 │   ├── InverterCodegen/    # Graph -> C++ code generation engine
@@ -143,6 +144,21 @@ build/rtetest-fw/
 ├── STM32CubeMX.elf
 └── STM32CubeMX.bin
 ```
+
+## Build the TI six-phase firmware
+
+The separate `Images/Ti6PhFW` base image targets the TMS320F28379D six-phase
+control board. The shared workflow provisions the pinned TI compiler and
+C2000Ware files automatically into `.tools/`, then emits and builds the baseline:
+
+```bash
+Tools/build_flash_graph.sh --base-src Images/Ti6PhFW --no-flash
+```
+
+Outputs are `build/ti6phfw-fw/Ti6PhFW.out` and `Ti6PhFW.bin`. See
+`Images/Ti6PhFW/README.md` for the board map, calibration requirements, flash
+setup, and current C++03 compatibility limits. NodeGUI's Build preferences offer
+the same target selection.
 
 ## Tools
 

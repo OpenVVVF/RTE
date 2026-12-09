@@ -1,0 +1,20 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR C28x)
+
+set(C2000_CGT_ROOT "" CACHE PATH "TI C2000 code generation tools root")
+set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES C2000_CGT_ROOT C2000WARE_ROOT)
+if(NOT EXISTS "${C2000_CGT_ROOT}/bin/cl2000")
+    message(FATAL_ERROR "C2000_CGT_ROOT must point to a TI C2000 CGT installation")
+endif()
+
+set(CMAKE_C_COMPILER "${C2000_CGT_ROOT}/bin/cl2000")
+set(CMAKE_CXX_COMPILER "${C2000_CGT_ROOT}/bin/cl2000")
+set(CMAKE_ASM_COMPILER "${C2000_CGT_ROOT}/bin/cl2000")
+set(CMAKE_AR "${C2000_CGT_ROOT}/bin/ar2000")
+set(CMAKE_RANLIB "${C2000_CGT_ROOT}/bin/ar2000")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+set(CMAKE_C_FLAGS_INIT "--abi=eabi --silicon_version=28 --float_support=fpu32")
+set(CMAKE_CXX_FLAGS_INIT "--abi=eabi --silicon_version=28 --float_support=fpu32 --c++03")
+set(CMAKE_ASM_FLAGS_INIT "--abi=eabi --silicon_version=28 --float_support=fpu32")
+set(CMAKE_EXECUTABLE_SUFFIX ".out")

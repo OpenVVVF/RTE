@@ -9,9 +9,10 @@ set -euo pipefail
 #   Tools/build_flash_graph.sh [options]
 #
 # Options:
-#   --graph <path>      Graph JSON to build (default: Assets/Examples/foc_demo.json).
-#   --fw-build-dir <d> Firmware CMake build directory (default: build/foc-demo-fw).
-#   --fw-src-dir <d>   Emitted firmware source directory (default: build/foc-demo-fw-src).
+#   --graph <path>      Graph JSON (default: Gen6 FOC demo, or <base>/baseline_graph.json).
+#   --base-src <dir>    Base image (default: Images/Gen6FW).
+#   --fw-build-dir <d> Firmware CMake build directory (default: build/<image>-fw).
+#   --fw-src-dir <d>   Emitted firmware source directory (default: build/<image>-fw-src).
 #   --no-flash          Build only; do not attempt to flash.
 #   --flash-only        Skip build; only flash the existing binary.
 #   --flash-url <url>   Override the live-flash client URL.
@@ -34,7 +35,7 @@ BUILD_DIR="${PROJECT_ROOT}/build"
 FW_BUILD_DIR=""
 FW_SRC_DIR=""
 BASE_SRC="${PROJECT_ROOT}/Images/Gen6FW"
-GRAPH="${PROJECT_ROOT}/Assets/Examples/foc_demo.json"
+GRAPH=""
 
 NO_FLASH=0
 FLASH_ONLY=0
@@ -51,6 +52,10 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --graph)
             GRAPH="$2"
+            shift 2
+            ;;
+        --base-src)
+            BASE_SRC="$2"
             shift 2
             ;;
         --fw-build-dir)
@@ -98,9 +103,34 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-FW_BUILD_DIR="${FW_BUILD_DIR:-${BUILD_DIR}/foc-demo-fw}"
-FW_SRC_DIR="${FW_SRC_DIR:-${BUILD_DIR}/foc-demo-fw-src}"
+if [[ "${BASE_SRC}" != /* ]]; then
+    BASE_SRC="${PROJECT_ROOT}/${BASE_SRC}"
+fi
+if [[ -z "${GRAPH}" ]]; then
+    if [[ "${BASE_SRC}" == "${PROJECT_ROOT}/Images/Gen6FW" ]]; then
+        GRAPH="${PROJECT_ROOT}/Assets/Examples/foc_demo.json"
+    else
+        GRAPH="${BASE_SRC}/baseline_graph.json"
+    fi
+fi
+
+IMAGE_KEY="$(basename "${BASE_SRC}" | tr '[:upper:]' '[:lower:]')"
+if [[ "${IMAGE_KEY}" == "gen6fw" ]]; then
+    IMAGE_KEY="foc-demo"
+fi
+FW_BUILD_DIR="${FW_BUILD_DIR:-${BUILD_DIR}/${IMAGE_KEY}-fw}"
+FW_SRC_DIR="${FW_SRC_DIR:-${BUILD_DIR}/${IMAGE_KEY}-fw-src}"
 BIN_FILE="${FW_BUILD_DIR}/STM32CubeMX.bin"
+ELF_FILE="${FW_BUILD_DIR}/STM32CubeMX.elf"
+IMAGE_TOOLCHAIN="auto"
+if [[ -f "${BASE_SRC}/rte-image.json" ]]; then
+    mapfile -t IMAGE_INFO < <(python3 -c \
+        'import json,sys; m=json.load(open(sys.argv[1])); b=m.get("build", {}); print(b.get("elf", "STM32CubeMX.elf")); print(b.get("bin", "STM32CubeMX.bin")); print(m.get("toolchain", "auto"))' \
+        "${BASE_SRC}/rte-image.json")
+    ELF_FILE="${FW_BUILD_DIR}/${IMAGE_INFO[0]}"
+    BIN_FILE="${FW_BUILD_DIR}/${IMAGE_INFO[1]}"
+    IMAGE_TOOLCHAIN="${IMAGE_INFO[2]}"
+fi
 
 if [[ ! -f "${GRAPH}" ]]; then
     echo "Error: graph file not found at ${GRAPH}" >&2
@@ -108,15 +138,9 @@ if [[ ! -f "${GRAPH}" ]]; then
 fi
 
 ensure_tools_built() {
-    local builder="${BUILD_DIR}/Source/RTEFirmwareBuilder/RTEFirmwareBuilder"
-    local emitter="${BUILD_DIR}/Source/RTECodeEmitter/RTECodeEmitter"
-
-    if [[ -x "$builder" && -x "$emitter" ]]; then
-        return 0
+    if [[ ! -f "${BUILD_DIR}/CMakeCache.txt" ]]; then
+        cmake -S "${PROJECT_ROOT}" -B "${BUILD_DIR}"
     fi
-
-    echo "RTE build tools not found; building RTEFirmwareBuilder and RTECodeEmitter ..."
-    cmake -S "${PROJECT_ROOT}" -B "${BUILD_DIR}"
     cmake --build "${BUILD_DIR}" --target RTEFirmwareBuilder RTECodeEmitter --parallel
 }
 
@@ -203,6 +227,15 @@ flash_via_client() {
 }
 
 flash_firmware() {
+    if [[ "${IMAGE_TOOLCHAIN}" == "ti-c2000" ]]; then
+        if [[ ! -f "${ELF_FILE}" ]]; then
+            echo "Error: firmware image not found at ${ELF_FILE}" >&2
+            exit 1
+        fi
+        bash "${BASE_SRC}/tools/flash.sh" --image "${ELF_FILE}"
+        return
+    fi
+
     if [[ ! -f "${BIN_FILE}" ]]; then
         echo "Error: firmware binary not found at ${BIN_FILE}" >&2
         exit 1
@@ -247,5 +280,6 @@ if [[ "$NO_FLASH" -eq 0 ]]; then
 else
     echo ""
     echo "Build complete; flash skipped."
+    echo "ELF: ${ELF_FILE}"
     echo "Binary: ${BIN_FILE}"
 fi

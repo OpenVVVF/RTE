@@ -1,8 +1,9 @@
 # RTEFirmwareBuilder
 
-`RTEFirmwareBuilder` is a distro-agnostic wrapper that configures and builds the
-STM32 firmware in `Images/Gen6FW`. It handles toolchain detection, optional
-`RTECodeEmitter` integration, and CMake invocation with structured logging.
+`RTEFirmwareBuilder` configures and builds RTE base images. It handles toolchain
+detection/provisioning, optional `RTECodeEmitter` integration, and CMake
+invocation with structured logging. Without a manifest it retains the STM32
+`Images/Gen6FW` defaults.
 
 ## Where it sits in the pipeline
 
@@ -53,7 +54,7 @@ build/rtetest-fw/
 RTEFirmwareBuilder \
     --fw-src <dir>          # firmware source directory (contains CMakeLists.txt)
     --build-dir <dir>       # CMake build output directory
-    [--toolchain <mode>]    # auto | gcc | starm-clang | <path> (default: auto)
+    [--toolchain <mode>]    # auto | gcc | starm-clang | ti-c2000 | <path>
     [--build-type <type>]   # Debug | Release (default: Debug)
     [--generator <gen>]     # CMake generator (default: Ninja)
     [--graph <file>]        # NodeAPI graph JSON (requires --base-src and --output)
@@ -64,6 +65,25 @@ RTEFirmwareBuilder \
     [--dry-run]             # print commands without executing
     [--help]
 ```
+
+## Base-image manifests
+
+A base image can provide `rte-image.json` to select its toolchain, CMake target,
+artifacts, and automatic dependency provisioning:
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "ti-6ph-f28379d",
+  "toolchain": "ti-c2000",
+  "build": {"target": "Ti6PhFW", "elf": "Ti6PhFW.out", "bin": "Ti6PhFW.bin"},
+  "provisioning": {"script": "tools/provision.sh"}
+}
+```
+
+The provisioning script receives `--cache-dir <project>/.tools` and must be
+idempotent. Manifest paths are relative to the base image. The command-line
+`--toolchain` option overrides the manifest's toolchain selection.
 
 ## Toolchain setup
 

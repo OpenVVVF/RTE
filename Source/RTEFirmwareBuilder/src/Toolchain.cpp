@@ -1,5 +1,6 @@
 #include "Toolchain.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 #include <vector>
@@ -136,6 +137,83 @@ std::optional<ToolchainInfo> TryStarmClang(const std::filesystem::path& fwSrc,
     return info;
 }
 
+void AddProjectLocalTiToolchains(const std::filesystem::path& fwSrc,
+                                 std::vector<std::filesystem::path>& compilerDirs,
+                                 std::vector<std::filesystem::path>& sdkDirs) {
+    std::filesystem::path dir = fwSrc;
+    try {
+        for (int i = 0; i < 8 && !dir.empty(); ++i, dir = dir.parent_path()) {
+            const auto toolsDir = dir / ".tools";
+            if (!std::filesystem::is_directory(toolsDir)) continue;
+
+            for (const auto& entry : std::filesystem::directory_iterator(toolsDir)) {
+                if (!entry.is_directory()) continue;
+                const auto name = entry.path().filename().string();
+                const auto binDir = entry.path() / "bin";
+                if (name.find("ti-cgt-c2000_") == 0 &&
+                    std::filesystem::is_directory(binDir)) {
+                    compilerDirs.push_back(binDir);
+                }
+                if (name.find("c2000ware-core-sdk-") == 0) {
+                    sdkDirs.push_back(entry.path());
+                }
+            }
+        }
+    } catch (const std::filesystem::filesystem_error&) {
+    }
+}
+
+std::optional<ToolchainInfo> TryTiC2000(const std::filesystem::path& fwSrc,
+                                        RTECodeEmitter::Logger& logger) {
+    std::vector<std::filesystem::path> compilerDirs;
+    std::vector<std::filesystem::path> sdkDirs;
+    AddProjectLocalTiToolchains(fwSrc, compilerDirs, sdkDirs);
+    std::sort(compilerDirs.begin(), compilerDirs.end(), std::greater<>());
+    std::sort(sdkDirs.begin(), sdkDirs.end(), std::greater<>());
+    const auto pathDirs = SplitPath();
+    compilerDirs.insert(compilerDirs.end(), pathDirs.begin(), pathDirs.end());
+
+    if (const char* sdkEnv = std::getenv("C2000WARE_ROOT")) {
+        sdkDirs.insert(sdkDirs.begin(), sdkEnv);
+    }
+
+    const auto compilerDir = FindToolchainDir(compilerDirs, "cl2000", "cl2000");
+    if (!compilerDir) {
+        logger.Debug("TI C2000 compiler cl2000 not found");
+        return std::nullopt;
+    }
+
+    std::optional<std::filesystem::path> sdkDir;
+    for (const auto& candidate : sdkDirs) {
+        if (std::filesystem::is_regular_file(
+                candidate / "driverlib" / "f2837xd" / "driverlib" / "epwm.h")) {
+            sdkDir = candidate;
+            break;
+        }
+    }
+    if (!sdkDir) {
+        logger.Warning("Found cl2000 but C2000Ware was not found; set C2000WARE_ROOT "
+                       "or use the image provisioning hook");
+        return std::nullopt;
+    }
+
+    ToolchainInfo info;
+    info.type = ToolchainType::TiC2000;
+    info.toolchainFile = fwSrc / "cmake" / "ti-c2000.cmake";
+    info.compilerDir = *compilerDir;
+    info.sdkDir = *sdkDir;
+    info.name = "ti-c2000";
+    if (!std::filesystem::is_regular_file(info.toolchainFile)) {
+        logger.Warning("Found TI C2000 toolchain but toolchain file is missing: " +
+                       info.toolchainFile.string());
+        return std::nullopt;
+    }
+
+    logger.Info("Detected TI C2000 compiler: " + (*compilerDir / "cl2000").string());
+    logger.Info("Detected C2000Ware: " + sdkDir->string());
+    return info;
+}
+
 }  // namespace
 
 std::optional<ToolchainInfo> DetectToolchain(
@@ -151,6 +229,9 @@ std::optional<ToolchainInfo> DetectToolchain(
     }
     if (mode == "starm-clang") {
         return TryStarmClang(absFwSrc, logger);
+    }
+    if (mode == "ti-c2000") {
+        return TryTiC2000(absFwSrc, logger);
     }
     if (mode == "auto") {
         if (auto gcc = TryGcc(absFwSrc, logger)) return gcc;

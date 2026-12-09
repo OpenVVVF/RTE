@@ -11,6 +11,7 @@ namespace RTEFirmwareBuilder {
 enum class ToolchainType {
     Gcc,
     StarmClang,
+    TiC2000,
     Custom,
 };
 
@@ -18,6 +19,7 @@ struct ToolchainInfo {
     ToolchainType type;
     std::filesystem::path toolchainFile;
     std::filesystem::path compilerDir;
+    std::filesystem::path sdkDir;
     std::string name;
 };
 
