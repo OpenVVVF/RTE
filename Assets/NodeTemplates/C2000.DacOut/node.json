@@ -1,0 +1,24 @@
+{
+  "id": "C2000.DacOut",
+  "displayName": "C2000 DAC Out",
+  "defaultName": "Dac",
+  "description": "Writes a normalized value to one of the three F28379D buffered DAC outputs.",
+  "maxInstances": 0,
+  "isEntryPoint": false,
+  "domain": "",
+  "inputPorts": [
+    {
+      "name": "Normalized",
+      "description": "DAC command from 0 through 1; values outside this range are clamped.",
+      "direction": "input",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+    }
+  ],
+  "outputPorts": [],
+  "parameterTypes": {
+    "Channel": {
+      "description": "Buffered DAC channel: 0=DACA, 1=DACB, 2=DACC.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    }
+  }
+}

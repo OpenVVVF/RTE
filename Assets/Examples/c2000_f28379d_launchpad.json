@@ -1,0 +1,100 @@
+{
+  "name": "c2000_f28379d_launchpad",
+  "nodeTypes": [],
+  "nodes": [
+    {
+      "id": "AdcA0",
+      "type": "C2000.AdcIn",
+      "displayName": "ADC A0",
+      "domain": "app_loop",
+      "position": {"x": 0.0, "y": 0.0},
+      "parameters": {"Module": "0", "Channel": "0"}
+    },
+    {
+      "id": "Duty",
+      "type": "Values.Constant",
+      "displayName": "DAC/PWM Duty",
+      "domain": "app_loop",
+      "position": {"x": 0.0, "y": 180.0},
+      "parameters": {"Value": "0.25", "In": "0.25"}
+    },
+    {
+      "id": "DacA",
+      "type": "C2000.DacOut",
+      "displayName": "DAC A",
+      "domain": "app_loop",
+      "position": {"x": 260.0, "y": 180.0},
+      "parameters": {"Channel": "0"}
+    },
+    {
+      "id": "Pwm1A",
+      "type": "C2000.EpwmOut",
+      "displayName": "ePWM1A / GPIO0",
+      "domain": "tim_isr",
+      "position": {"x": 520.0, "y": 180.0},
+      "parameters": {"Module": "1", "Output": "1"}
+    },
+    {
+      "id": "Button",
+      "type": "C2000.GpioIn",
+      "displayName": "GPIO24 Input",
+      "domain": "app_loop",
+      "position": {"x": 0.0, "y": 360.0},
+      "parameters": {"Pin": "24", "PullUp": "1"}
+    },
+    {
+      "id": "Led",
+      "type": "C2000.GpioOut",
+      "displayName": "GPIO31 LED",
+      "domain": "app_loop",
+      "position": {"x": 260.0, "y": 360.0},
+      "parameters": {"Pin": "31"}
+    },
+    {
+      "id": "LogAdcRaw",
+      "type": "Debug.TelemetryLog",
+      "displayName": "Log ADC Counts",
+      "domain": "app_loop",
+      "position": {"x": 260.0, "y": 0.0},
+      "parameters": {"Key": "c2000_adc_a0_raw"}
+    },
+    {
+      "id": "LogAdcNormalized",
+      "type": "Debug.TelemetryLog",
+      "displayName": "Log ADC Normalized",
+      "domain": "app_loop",
+      "position": {"x": 260.0, "y": 80.0},
+      "parameters": {"Key": "c2000_adc_a0"}
+    }
+  ],
+  "connections": [
+    {
+      "id": "adc_raw_log",
+      "from": {"nodeId": "AdcA0", "portName": "Raw"},
+      "to": {"nodeId": "LogAdcRaw", "portName": "Value"}
+    },
+    {
+      "id": "adc_normalized_log",
+      "from": {"nodeId": "AdcA0", "portName": "Normalized"},
+      "to": {"nodeId": "LogAdcNormalized", "portName": "Value"}
+    },
+    {
+      "id": "duty_dac",
+      "from": {"nodeId": "Duty", "portName": "Out"},
+      "to": {"nodeId": "DacA", "portName": "Normalized"}
+    },
+    {
+      "id": "gpio_led",
+      "from": {"nodeId": "Button", "portName": "Out"},
+      "to": {"nodeId": "Led", "portName": "In"}
+    }
+  ],
+  "bridges": [
+    {
+      "id": "duty_pwm",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+      "producer": {"nodeId": "Duty", "portName": "Out"},
+      "consumer": {"nodeId": "Pwm1A", "portName": "Duty"}
+    }
+  ]
+}

@@ -22,6 +22,7 @@ endif()
 # ========================================================================
 set(INVERTERPROTOCOL_CORE_SOURCES
     src/protocol.c
+    src/c2000_wire.c
     src/packet_builder.c
     src/packet_parser.c
     src/trace_protocol.c
@@ -64,6 +65,7 @@ if(INVERTERPROTOCOL_BUILD_TESTS)
 
     add_executable(InverterProtocol_tests
         tests/test_protocol.cpp
+        tests/test_c2000_wire.cpp
         tests/test_trace_protocol.cpp
     )
 

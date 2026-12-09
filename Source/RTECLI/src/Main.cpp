@@ -8,6 +8,7 @@
 #include <RTEAutomation/Platform.h>
 #include <RTEAutomation/ProcessRunner.h>
 #include <RTEAutomation/Session.h>
+#include <RTEAutomation/Target.h>
 
 #include <NodeAPI/NodeTemplates.h>
 #include <NodeAPI/Serialization.h>
@@ -62,8 +63,8 @@ void Usage() {
         << "  generate --graph FILE --base-source DIR --output DIR [--templates DIR]\n"
         << "  build --graph FILE --base-source DIR [--source-output DIR] [--build-dir DIR]\n"
         << "        [--build-type TYPE] [--toolchain MODE] [--generator NAME] [--clean]\n"
-        << "  flash --firmware FILE [--target main|coproc] [--serial PORT] [--control-port PORT]\n"
-        << "        [--session FILE] [--programmer FILE] [--attempts N] [--manual-boot]\n"
+        << "  flash --firmware FILE [--target main|coproc|c2000] [--serial PORT] [--control-port PORT]\n"
+        << "        [--session FILE] [--programmer FILE] [--connection FILE] [--attempts N] [--manual-boot]\n"
         << "  mcp2221 enter|exit|release\n"
         << "  device status|telemetry|signal|history|histories|signals|snapshot|build-info|control-status|console|command|mode|ports [--session FILE]\n"
         << "  tool MCP_TOOL [--arguments JSON] [--workspace DIR] [--session FILE]\n"
@@ -108,6 +109,7 @@ struct Options {
     std::optional<fs::path> buildDir;
     std::optional<fs::path> firmware;
     std::optional<fs::path> programmer;
+    std::optional<fs::path> connection;
     std::optional<fs::path> session;
     std::string serial;
     std::string controlPort;
@@ -142,6 +144,7 @@ bool ParseOptions(const std::vector<std::string>& args, Options& options,
         else if (arg == "--build-dir") { if (!nextPath("--build-dir", options.buildDir)) return false; }
         else if (arg == "--firmware") { if (!nextPath("--firmware", options.firmware)) return false; }
         else if (arg == "--programmer") { if (!nextPath("--programmer", options.programmer)) return false; }
+        else if (arg == "--connection") { if (!nextPath("--connection", options.connection)) return false; }
         else if (arg == "--session") { if (!nextPath("--session", options.session)) return false; }
         else if (arg == "--serial") { if (!nextString("--serial", options.serial)) return false; }
         else if (arg == "--control-port") { if (!nextString("--control-port", options.controlPort)) return false; }
@@ -181,6 +184,7 @@ bool ParseOptions(const std::vector<std::string>& args, Options& options,
     normalize(options.buildDir);
     normalize(options.firmware);
     normalize(options.programmer);
+    normalize(options.connection);
     normalize(options.session);
 
     return true;
@@ -281,6 +285,12 @@ int Build(Options options, Format format) {
         return 2;
     }
     auto workspace = RTEAutomation::WorkspaceForGraph(*options.graph, options.buildType);
+    RTEAutomation::TargetConfig target;
+    std::string targetError;
+    if (!RTEAutomation::LoadTargetConfig(*options.baseSource, target, targetError)) {
+        Emit(format, {{"event","error"},{"message",targetError}});
+        return 2;
+    }
     if (!options.sourceOutput) options.sourceOutput = workspace.generated;
     if (!options.buildDir) options.buildDir = workspace.build;
     std::error_code ec;
@@ -307,8 +317,8 @@ int Build(Options options, Format format) {
                       {"workspace",workspace.root.string()}});
         return 4;
     }
-    const fs::path elf = *options.buildDir / "STM32CubeMX.elf";
-    const fs::path binary = *options.buildDir / "STM32CubeMX.bin";
+    const fs::path elf = *options.buildDir / target.executableArtifact;
+    const fs::path binary = *options.buildDir / target.binaryArtifact;
     const fs::path artifactElf = workspace.artifacts / elf.filename();
     const fs::path artifactBinary = workspace.artifacts / binary.filename();
     fs::create_directories(workspace.artifacts, ec);
@@ -323,16 +333,41 @@ int Build(Options options, Format format) {
         Emit(format, {{"event","error"},{"message","could not stage firmware artifacts: " + ec.message()}});
         return 4;
     }
+    std::optional<fs::path> artifactConnection;
+    if (!target.connectionFile.empty()) {
+        const fs::path connection = *options.baseSource / target.connectionFile;
+        artifactConnection = workspace.artifacts / connection.filename();
+        if (!fs::is_regular_file(connection)) {
+            Emit(format, {{"event","error"},{"message","target connection file not found: " + connection.string()}});
+            return 4;
+        }
+        fs::copy_file(connection, *artifactConnection, fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            Emit(format, {{"event","error"},{"message","could not stage connection file: " + ec.message()}});
+            return 4;
+        }
+    }
     json manifest = {{"graph",fs::absolute(*options.graph).string()},
                      {"configuration",options.buildType},
+                     {"target",target.id},
+                     {"flash_target",target.flashTarget},
                      {"generated",fs::absolute(*options.sourceOutput).string()},
                      {"build",fs::absolute(*options.buildDir).string()},
+                     {"executable",fs::absolute(artifactElf).string()},
                      {"firmware",fs::absolute(artifactBinary).string()}};
+    if (artifactConnection) manifest["connection"] = fs::absolute(*artifactConnection).string();
     std::ofstream(workspace.manifest) << manifest.dump(2) << '\n';
     Emit(format, {{"event","artifact"},{"kind","firmware-bin"},
                   {"path",fs::absolute(artifactBinary).string()}});
     Emit(format, {{"event","artifact"},{"kind","firmware-elf"},
                   {"path",fs::absolute(artifactElf).string()}});
+    Emit(format, {{"event","artifact"},{"kind","flash-firmware"},
+                  {"path",fs::absolute(target.flashTarget == "c2000" ? artifactElf : artifactBinary).string()},
+                  {"flash_target",target.flashTarget}});
+    if (artifactConnection) {
+        Emit(format, {{"event","artifact"},{"kind","flash-connection"},
+                      {"path",fs::absolute(*artifactConnection).string()}});
+    }
     Emit(format, {{"event","complete"},{"success",true},
                   {"workspace",workspace.root.string()}});
     return 0;
@@ -343,8 +378,8 @@ int Flash(const Options& options, Format format) {
         Emit(format, {{"event","error"},{"message","--firmware is required"}});
         return 2;
     }
-    if (options.target != "main" && options.target != "coproc") {
-        Emit(format, {{"event","error"},{"message","--target must be main or coproc"}});
+    if (options.target != "main" && options.target != "coproc" && options.target != "c2000") {
+        Emit(format, {{"event","error"},{"message","--target must be main, coproc, or c2000"}});
         return 2;
     }
     std::string serial = options.serial;
@@ -371,11 +406,13 @@ int Flash(const Options& options, Format format) {
     flash.firmware = *options.firmware;
     flash.serialPort = serial;
     flash.controlPort = options.controlPort;
-    flash.target = options.target == "coproc"
-        ? RTEAutomation::FlashTarget::Coprocessor : RTEAutomation::FlashTarget::Main;
+    flash.target = options.target == "coproc" ? RTEAutomation::FlashTarget::Coprocessor
+        : options.target == "c2000" ? RTEAutomation::FlashTarget::C2000
+                                    : RTEAutomation::FlashTarget::Main;
     flash.automaticBoot = options.automaticBoot;
     flash.attempts = options.attempts;
     if (options.programmer) flash.programmer = *options.programmer;
+    if (options.connection) flash.connectionFile = *options.connection;
     const auto result = RTEAutomation::FlashFirmware(
         flash, [&](const RTEAutomation::FlashEvent& event) {
             Emit(format, {{"event","progress"},
@@ -1026,10 +1063,10 @@ json McpTools() {
         ToolDefinition("rte_mcp2221", "Legacy Gen6 MCP2221A boot/reset GPIO action.",
             {{"action", {{"type", "string"}, {"enum", json::array({"enter", "exit", "release"})}}}},
             {"action"}),
-        ToolDefinition("rte_flash", "Flash main MCU over the Gen7 UART bridge or coprocessor over USB DFU. Returns one compact success result or a bounded error message; programmer progress is kept out of the agent response.",
+        ToolDefinition("rte_flash", "Flash the Gen7 main MCU, coprocessor, or a TI C2000 target through DSLite. Returns one compact success result or a bounded error message; programmer progress is kept out of the agent response.",
             {{"firmware", path}, {"serial", {{"type", "string"}}},
-             {"control_port", {{"type", "string"}}},
-             {"target", {{"type", "string"}, {"enum", json::array({"main", "coproc"})}}},
+             {"control_port", {{"type", "string"}}}, {"connection", path},
+             {"target", {{"type", "string"}, {"enum", json::array({"main", "coproc", "c2000"})}}},
              {"programmer", path},
              {"attempts", {{"type", "integer"}, {"minimum", 1}, {"maximum", 10}}},
              {"manual_boot", {{"type", "boolean"}}}}, {"firmware"}),
@@ -1138,7 +1175,7 @@ json RunCliTool(const std::string& tool, const json& arguments,
             process.arguments.push_back(sessionPath.string());
         }
         addPath("--control-port", "control_port"); addPath("--target", "target");
-        addPath("--programmer", "programmer");
+        addPath("--programmer", "programmer"); addPath("--connection", "connection");
         if (arguments.contains("attempts")) {
             process.arguments.emplace_back("--attempts");
             process.arguments.push_back(std::to_string(arguments["attempts"].get<unsigned>()));

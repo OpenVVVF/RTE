@@ -17,7 +17,7 @@ void PrintUsage(std::string_view program) {
                  "  --build-dir <dir>       Directory for CMake build artifacts\n"
                  "\n"
                  "Build options:\n"
-                 "  --toolchain <mode>      auto | gcc | starm-clang | <path> (default: auto)\n"
+                 "  --toolchain <mode>      auto | gcc | starm-clang | ti-c2000 | <path> (default: auto)\n"
                  "  --build-type <type>     Debug | Release | RelWithDebInfo | MinSizeRel (default: Debug)\n"
                  "  --generator <gen>       CMake generator (default: Ninja, falls back to Makefiles)\n"
                  "  --clean                 Delete build-dir before configuring\n"

@@ -47,6 +47,7 @@ if(CMAKE_CONFIGURATION_TYPES)
 endif()
 
 enable_testing()
+include(GoogleTest)
 
 add_subdirectory(Lib/NodeAPI)
 add_subdirectory(Lib/RTELogger)
@@ -67,6 +68,9 @@ install(DIRECTORY Images/Gen6FW/ DESTINATION ${CMAKE_INSTALL_DATADIR}/rte/Images
     PATTERN "__pycache__" EXCLUDE
     PATTERN "*.pyc" EXCLUDE
     PATTERN ".vscode" EXCLUDE
+)
+install(DIRECTORY Images/C2000/F28379D/ DESTINATION ${CMAKE_INSTALL_DATADIR}/rte/Images/C2000/F28379D
+    PATTERN "build" EXCLUDE
 )
 # The installed Gen6 base image resolves this portable C wire-format core at
 # ../../Lib/InverterProtocol when the CLI emits and builds outside the repo.

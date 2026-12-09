@@ -7,7 +7,7 @@
 namespace RTEAutomation {
 
 enum class FlashPhase { Drain, EnterBootloader, Program, Verify, ExitBootloader, Complete };
-enum class FlashTarget { Main, Coprocessor };
+enum class FlashTarget { Main, Coprocessor, C2000 };
 
 struct Gen7BridgePorts {
     std::string bridge;
@@ -25,6 +25,7 @@ struct FlashOptions {
     std::string serialPort;
     std::string controlPort;
     std::filesystem::path programmer;
+    std::filesystem::path connectionFile;
     FlashTarget target = FlashTarget::Main;
     bool automaticBoot = true;
     unsigned attempts = 3;
@@ -40,6 +41,7 @@ struct FlashResult { bool success = false; std::string error; };
 using FlashCallback = std::function<void(const FlashEvent&)>;
 
 std::filesystem::path FindStm32Programmer();
+std::filesystem::path FindDslite();
 Gen7BridgePorts DiscoverGen7BridgePorts(const std::string& preferredBridge = {});
 Gen7ControlStatus ReadGen7ControlStatus(const std::string& controlPort);
 const char* FlashPhaseName(FlashPhase phase);

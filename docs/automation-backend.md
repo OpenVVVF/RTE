@@ -93,6 +93,43 @@ remains available for simulator development and emits a warning when run.
   absolute path as a `sim-trace` artifact event. `--no-build` reuses the most
   recent emit and/or build for the name.
 
+### TI C2000 / F28379D
+
+A base image can provide `rte_target.json` to select its toolchain, CMake build
+target, executable/binary artifact names, flash family, and debug connection.
+Images without this file retain the STM32 `STM32CubeMX` defaults. The F28379D
+descriptor selects `ti-c2000`, `F28379D.out`, and the `c2000` flash family.
+
+Install C2000 CGT 25.11.1.LTS and C2000Ware 26.02.00.00 into `.tools/` with
+`Tools/install_c2000_toolchain.sh` on Linux x64 or macOS x64/arm64, or
+`Tools/install_c2000_toolchain.ps1` on Windows x64. The installers verify pinned
+SHA-256 hashes; the builder discovers the compiler and C2000Ware automatically.
+TI does not publish a Linux ARM C2000 compiler package. Install UniFlash
+separately for DSLite flashing.
+
+```bash
+rte build --graph Assets/Examples/c2000_f28379d_launchpad.json \
+    --base-source Images/C2000/F28379D --templates Assets/NodeTemplates
+rte flash --target c2000 --firmware <artifact-dir>/F28379D.out
+```
+
+The build stages `F28379D.ccxml` beside the executable. Override discovery with
+`--connection FILE`, `--programmer FILE`, or `RTE_DSLITE`. DSLite erases,
+programs, verifies, and issues a CPU reset. For normal standalone flash boot on
+LAUNCHXL-F28379D, set S1 to 1-UP, 2-UP, 3-DOWN; do not use OTP boot-control
+operations through automation.
+
+The base image runs CPU1 only. ePWM1 triggers all ADC SOCs and dispatches
+`tim_isr` at 20 kHz; `app_loop` runs at 1 kHz. GPIO0-23 are ePWM outputs,
+GPIO42/43 are the 115200-baud USB SCI link, and GPIO31/34 are the LEDs. IVP
+uses an explicit-octet C28x wire adapter because C2000 `char` is 16 bits. Signal
+definitions repeat once per second so a host can attach after boot.
+
+The C2000 compiler accepts C++03. Generated domain scaffolding avoids newer
+syntax, and C2000 builds substitute scalar storage for Au quantities. The
+C2000 blockset and scalar math are supported; unit-dependent templates and
+compile-time unit checking are not yet supported on this target.
+
 `rte flash --firmware main.elf` flashes the Gen7 main processor. On Linux it
 discovers the matching OpenVVVF USB CDC ports under `/dev/serial/by-id`: `if00`
 for the UART bridge and `if02` for coprocessor control. It sends `BOOTLOADER`

@@ -622,3 +622,37 @@ TEST(Emitter, LoadsTemplatesFromDirectory) {
 
     std::filesystem::remove_all(tempRoot);
 }
+
+
+TEST(Emitter, C2000LaunchPadExampleEmitsAllPeripheralBlocks) {
+    const auto root = std::filesystem::path(__FILE__).parent_path()
+                          .parent_path().parent_path().parent_path();
+    const auto output = std::filesystem::temp_directory_path() / "rte_c2000_emitter_test";
+    std::filesystem::remove_all(output);
+
+    RTECodeEmitter::Logger logger(RTECodeEmitter::LogLevel::Error);
+    RTECodeEmitter::Emitter emitter(logger);
+    RTECodeEmitter::EmitterOptions options;
+    options.baseSrc = root / "Images/C2000/F28379D";
+    options.graphPath = root / "Assets/Examples/c2000_f28379d_launchpad.json";
+    options.templatesDir = root / "Assets/NodeTemplates";
+    options.outputDir = output;
+    options.verbosity = RTECodeEmitter::LogLevel::Error;
+    ASSERT_TRUE(emitter.Run(options));
+
+    const auto app = ReadFile(output / "generated/domain_app_loop_generated.cpp");
+    EXPECT_NE(app.find("platform_c2000_adc_read"), std::string::npos);
+    EXPECT_NE(app.find("platform_c2000_dac_write"), std::string::npos);
+    EXPECT_NE(app.find("platform_c2000_gpio_configure"), std::string::npos);
+    EXPECT_NE(app.find("platform_c2000_gpio_read"), std::string::npos);
+    EXPECT_NE(app.find("platform_c2000_gpio_write"), std::string::npos);
+    const auto tim = ReadFile(output / "generated/domain_tim_isr_generated.cpp");
+    EXPECT_NE(tim.find("platform_c2000_epwm_write"), std::string::npos);
+    EXPECT_NE(tim.find("BridgeDutyPwm.load()"), std::string::npos);
+    const auto main = ReadFile(output / "src/main.cpp");
+    EXPECT_NE(main.find("app::TimIsrStep(appState.tim_isr);"), std::string::npos);
+    EXPECT_NE(main.find("app::AppLoopStep(appState.app_loop);"), std::string::npos);
+    EXPECT_TRUE(std::filesystem::exists(output / "rte_target.json"));
+    EXPECT_TRUE(std::filesystem::exists(output / "F28379D.ccxml"));
+    std::filesystem::remove_all(output);
+}

@@ -9,6 +9,7 @@ add_library(RTEAutomation STATIC
     src/Platform.cpp
     src/ProcessRunner.cpp
     src/Session.cpp
+    src/Target.cpp
 )
 
 target_include_directories(RTEAutomation
@@ -53,6 +54,7 @@ add_executable(RTEAutomation_tests
     tests/test_cache_paths.cpp
     tests/test_mcp2221_gpio.cpp
     tests/test_process_runner.cpp
+    tests/test_target.cpp
 )
 target_include_directories(RTEAutomation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(RTEAutomation_tests

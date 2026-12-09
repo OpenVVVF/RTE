@@ -126,7 +126,8 @@ std::string HexAddress(std::uint32_t address) {
 
 FlashResult RunProgrammer(const fs::path& programmer,
                           const std::vector<std::string>& arguments,
-                          const FlashCallback& callback) {
+                          const FlashCallback& callback,
+                          const std::string& toolName = "STM32CubeProgrammer") {
     ProcessSpec spec;
     spec.executable = programmer;
     spec.arguments = arguments;
@@ -142,7 +143,7 @@ FlashResult RunProgrammer(const fs::path& programmer,
     });
     if (!result.started) return {false, result.error};
     if (result.exitCode != 0)
-        return {false, "STM32CubeProgrammer exited with " + std::to_string(result.exitCode)
+        return {false, toolName + " exited with " + std::to_string(result.exitCode)
             + (!diagnostic.empty() ? ": " + diagnostic
                                    : tail.empty() ? "" : ": " + tail)};
     return {true, {}};
@@ -182,6 +183,47 @@ fs::path FindStm32Programmer() {
     candidates.emplace_back("/opt/st/stm32cubeclt/STM32CubeProgrammer/bin/STM32_Programmer_CLI");
     candidates.emplace_back("/opt/st/stm32cubeclt_1.21.0/STM32CubeProgrammer/bin/STM32_Programmer_CLI");
 #endif
+    for (const auto& candidate : candidates)
+        if (auto found = Existing(candidate)) return *found;
+    return {};
+}
+
+fs::path FindDslite() {
+    if (const char* configured = std::getenv("RTE_DSLITE"))
+        if (auto found = Existing(configured)) return *found;
+    if (auto found = FindExecutableOnPath("dslite")) return *found;
+    if (auto found = FindExecutableOnPath("DSLite")) return *found;
+
+    std::vector<fs::path> roots;
+    if (const char* configured = std::getenv("UNIFLASH_PATH")) roots.emplace_back(configured);
+    roots.emplace_back("/opt/ti");
+    roots.emplace_back("/Applications/ti");
+    if (const char* home = std::getenv("HOME")) roots.emplace_back(fs::path(home) / "ti");
+    if (const char* files = std::getenv("PROGRAMFILES"))
+        roots.emplace_back(fs::path(files) / "Texas Instruments");
+    fs::path local = fs::current_path();
+    for (int level = 0; level < 6 && !local.empty(); ++level) {
+        roots.push_back(local / ".tools");
+        const auto parent = local.parent_path();
+        if (parent == local) break;
+        local = parent;
+    }
+
+    std::vector<fs::path> candidates;
+    for (const auto& root : roots) {
+        std::error_code ec;
+        if (!fs::is_directory(root, ec)) continue;
+        candidates.push_back(root / "dslite.sh");
+        candidates.push_back(root / "dslite.bat");
+        for (const auto& entry : fs::directory_iterator(root, ec)) {
+            if (!entry.is_directory()) continue;
+            const auto name = entry.path().filename().string();
+            if (name.find("uniflash") == 0) {
+                candidates.push_back(entry.path() / "dslite.sh");
+                candidates.push_back(entry.path() / "dslite.bat");
+            }
+        }
+    }
     for (const auto& candidate : candidates)
         if (auto found = Existing(candidate)) return *found;
     return {};
@@ -248,12 +290,41 @@ FlashResult FlashFirmware(const FlashOptions& options, FlashCallback callback) {
     std::error_code ec;
     if (!fs::is_regular_file(options.firmware, ec))
         return {false, "firmware file not found: " + options.firmware.string()};
+    const std::string ext = Lower(options.firmware.extension().string());
+    if (options.target == FlashTarget::C2000) {
+        if (ext != ".out" && ext != ".elf")
+            return {false, "C2000 firmware must be a linked .out or .elf image"};
+        const fs::path programmer = options.programmer.empty()
+            ? FindDslite() : options.programmer;
+        if (programmer.empty() || !fs::is_regular_file(programmer, ec))
+            return {false, "TI DSLite was not found; install UniFlash or set RTE_DSLITE"};
+        fs::path connection = options.connectionFile;
+        if (connection.empty()) {
+            connection = options.firmware;
+            connection.replace_extension(".ccxml");
+        }
+        if (!fs::is_regular_file(connection, ec))
+            return {false, "C2000 connection file not found: " + connection.string()
+                + " (pass --connection FILE)"};
+        Notify(callback, FlashPhase::Program,
+               "Programming C2000 through " + connection.filename().string());
+        std::vector<std::string> arguments;
+        const std::string programmerName = Lower(programmer.filename().string());
+        if (programmerName == "dslite" || programmerName == "dslite.exe")
+            arguments.push_back("flash");
+        arguments.insert(arguments.end(), {"-c", connection.string(), "-e", "-f", "-v",
+                                           "-r", "0", options.firmware.string()});
+        const auto result = RunProgrammer(programmer, arguments, callback, "TI DSLite");
+        if (!result.success) return result;
+        Notify(callback, FlashPhase::Complete, "C2000 firmware flash complete", 100);
+        return {true, {}};
+    }
+
     const fs::path programmer = options.programmer.empty()
         ? FindStm32Programmer() : options.programmer;
     if (programmer.empty() || !fs::is_regular_file(programmer, ec))
         return {false, "STM32_Programmer_CLI was not found"};
 
-    const std::string ext = Lower(options.firmware.extension().string());
     if (ext != ".elf" && ext != ".hex" && ext != ".bin")
         return {false, "firmware must be .elf, .hex, or .bin"};
     if (options.target == FlashTarget::Coprocessor) {

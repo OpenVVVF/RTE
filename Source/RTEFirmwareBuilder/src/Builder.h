@@ -4,6 +4,8 @@
 
 #include <RTELogger/Logger.h>
 
+#include <RTEAutomation/Target.h>
+
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -43,10 +45,12 @@ private:
                    const ToolchainInfo& toolchain) const;
     bool Build(const BuilderOptions& options,
                const std::filesystem::path& fwSrc,
-               const ToolchainInfo& toolchain) const;
+               const ToolchainInfo& toolchain,
+               const RTEAutomation::TargetConfig& target) const;
     bool Verify(const BuilderOptions& options,
                 const std::filesystem::path& fwSrc,
-                const ToolchainInfo& toolchain) const;
+                const ToolchainInfo& toolchain,
+                const RTEAutomation::TargetConfig& target) const;
 
     bool RunCommand(const std::string& description,
                     const std::vector<std::string>& args,

@@ -1,0 +1,28 @@
+{
+  "id": "C2000.GpioIn",
+  "displayName": "C2000 GPIO In",
+  "defaultName": "GpioIn",
+  "description": "Configures and reads a general-purpose F28379D digital input.",
+  "maxInstances": 0,
+  "isEntryPoint": true,
+  "domain": "",
+  "inputPorts": [],
+  "outputPorts": [
+    {
+      "name": "Out",
+      "description": "Current digital input level.",
+      "direction": "output",
+      "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}
+    }
+  ],
+  "parameterTypes": {
+    "Pin": {
+      "description": "GPIO number. GPIO0-23 are reserved for ePWM and GPIO42/43 for USB SCI.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    },
+    "PullUp": {
+      "description": "Set to 1 to enable the internal pull-up, or 0 for a standard input.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    }
+  }
+}

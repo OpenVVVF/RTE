@@ -1,0 +1,24 @@
+{
+  "id": "C2000.GpioOut",
+  "displayName": "C2000 GPIO Out",
+  "defaultName": "GpioOut",
+  "description": "Configures and writes a general-purpose F28379D digital output, including the LaunchPad LEDs on GPIO31/34.",
+  "maxInstances": 0,
+  "isEntryPoint": false,
+  "domain": "",
+  "inputPorts": [
+    {
+      "name": "In",
+      "description": "Digital level to drive on the selected GPIO.",
+      "direction": "input",
+      "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}
+    }
+  ],
+  "outputPorts": [],
+  "parameterTypes": {
+    "Pin": {
+      "description": "GPIO number. GPIO0-23 are reserved for ePWM and GPIO42/43 for USB SCI.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    }
+  }
+}

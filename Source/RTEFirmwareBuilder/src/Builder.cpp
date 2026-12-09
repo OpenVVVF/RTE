@@ -4,6 +4,7 @@
 
 #include <RTEAutomation/Platform.h>
 #include <RTEAutomation/ProcessRunner.h>
+#include <RTEAutomation/Target.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -38,19 +39,34 @@ bool Builder::Run(const BuilderOptions& options) {
         if (!RunEmitter(options, effectiveFwSrc)) return false;
     }
 
+    RTEAutomation::TargetConfig target;
+    std::string targetError;
+    if (!RTEAutomation::LoadTargetConfig(effectiveFwSrc, target, targetError)) {
+        logger_.Error(targetError);
+        return false;
+    }
+
+    const std::string toolchainMode = options.toolchainMode == "auto" && !target.toolchain.empty()
+        ? target.toolchain : options.toolchainMode;
     auto toolchain = DetectToolchain(
-        effectiveFwSrc, options.toolchainMode, logger_,
+        effectiveFwSrc, toolchainMode, logger_,
         options.baseSrc.value_or(effectiveFwSrc));
     if (!toolchain) {
-        logger_.Error("No usable ARM toolchain found. The firmware needs both "
-                      "arm-none-eabi-gcc and arm-none-eabi-g++. Options:\n"
-                      "  1. Run scripts/install_stm32_toolchain.sh to download the xPack toolchain "
-                      "     into a project-local .tools/ directory.\n"
-                      "  2. Install via your distro package manager, e.g.:\n"
-                      "       Debian/Ubuntu: sudo apt install gcc-arm-none-eabi\n"
-                      "       Fedora:        sudo dnf install arm-none-eabi-gcc-cs arm-none-eabi-gcc-cs-c++\n"
-                      "       Arch:          sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib\n"
-                      "  3. Use the xPack/Arm GNU toolchain and ensure its bin directory is in PATH.");
+        if (toolchainMode == "ti-c2000" || toolchainMode == "c2000") {
+            logger_.Error("No usable TI C2000 toolchain found. Install cl2000 and set "
+                          "C2000_CGT to its installation directory, or add its bin "
+                          "directory to PATH. C2000Ware is located through C2000WARE.");
+        } else {
+            logger_.Error("No usable ARM toolchain found. The firmware needs both "
+                          "arm-none-eabi-gcc and arm-none-eabi-g++. Options:\n"
+                          "  1. Run scripts/install_stm32_toolchain.sh to download the xPack toolchain "
+                          "     into a project-local .tools/ directory.\n"
+                          "  2. Install via your distro package manager, e.g.:\n"
+                          "       Debian/Ubuntu: sudo apt install gcc-arm-none-eabi\n"
+                          "       Fedora:        sudo dnf install arm-none-eabi-gcc-cs arm-none-eabi-gcc-cs-c++\n"
+                          "       Arch:          sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib\n"
+                          "  3. Use the xPack/Arm GNU toolchain and ensure its bin directory is in PATH.");
+        }
         return false;
     }
 
@@ -60,8 +76,8 @@ bool Builder::Run(const BuilderOptions& options) {
     }
 
     if (!Configure(options, effectiveFwSrc, *toolchain)) return false;
-    if (!Build(options, effectiveFwSrc, *toolchain)) return false;
-    if (!Verify(options, effectiveFwSrc, *toolchain)) return false;
+    if (!Build(options, effectiveFwSrc, *toolchain, target)) return false;
+    if (!Verify(options, effectiveFwSrc, *toolchain, target)) return false;
 
     logger_.Info("Firmware build completed successfully.");
     return true;
@@ -140,6 +156,21 @@ bool Builder::Configure(const BuilderOptions& options,
     args.push_back("-DCMAKE_TOOLCHAIN_FILE=" + toolchain.toolchainFile.string());
     args.push_back("-DCMAKE_BUILD_TYPE=" + options.buildType);
 
+    if (toolchain.type == ToolchainType::TiC2000) {
+        std::filesystem::path search = options.baseSrc.value_or(fwSrc);
+        while (!search.empty()) {
+            const auto candidate = search / ".tools" / "c2000ware";
+            if (std::filesystem::is_directory(candidate / "driverlib" / "f2837xd")) {
+                args.push_back("-DC2000WARE_ROOT=" +
+                               std::filesystem::weakly_canonical(candidate).string());
+                break;
+            }
+            const auto parent = search.parent_path();
+            if (parent == search) break;
+            search = parent;
+        }
+    }
+
     /* The emitted tree lives outside the repo: point the firmware at the
      * shared InverterProtocol library explicitly (default in the firmware
      * CMake only covers in-tree builds). */
@@ -169,7 +200,8 @@ bool Builder::Configure(const BuilderOptions& options,
 
 bool Builder::Build(const BuilderOptions& options,
                     const std::filesystem::path& /*fwSrc*/,
-                    const ToolchainInfo& toolchain) const {
+                    const ToolchainInfo& toolchain,
+                    const RTEAutomation::TargetConfig& target) const {
     unsigned int concurrency = std::max(1u, std::thread::hardware_concurrency());
 
     std::vector<std::string> args;
@@ -177,7 +209,7 @@ bool Builder::Build(const BuilderOptions& options,
     args.push_back("--build");
     args.push_back(options.buildDir.string());
     args.push_back("--target");
-    args.push_back("STM32CubeMX");
+    args.push_back(target.buildTarget);
     args.push_back("--parallel");
     args.push_back(std::to_string(concurrency));
 
@@ -186,9 +218,10 @@ bool Builder::Build(const BuilderOptions& options,
 
 bool Builder::Verify(const BuilderOptions& options,
                      const std::filesystem::path& /*fwSrc*/,
-                     const ToolchainInfo& toolchain) const {
-    auto elf = options.buildDir / "STM32CubeMX.elf";
-    auto bin = options.buildDir / "STM32CubeMX.bin";
+                     const ToolchainInfo& toolchain,
+                     const RTEAutomation::TargetConfig& target) const {
+    auto elf = options.buildDir / target.executableArtifact;
+    auto bin = options.buildDir / target.binaryArtifact;
 
     if (!std::filesystem::is_regular_file(elf)) {
         logger_.Error("Build did not produce expected ELF: " + elf.string());

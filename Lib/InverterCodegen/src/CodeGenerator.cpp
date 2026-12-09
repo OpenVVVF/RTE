@@ -668,7 +668,8 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
             source << "    {\n";
 
             if (classBased) {
-                source << "        auto& instance = state." << node->id << ".instance;\n";
+                source << "        " << *ExtractClassName(nodeType->classHeader)
+                       << "& instance = state." << node->id << ".instance;\n";
                 auto used = UsedIdentifiers(nodeType->constructorCode);
                 for (const auto& [key, value] : node->parameters) {
                     if (used.count(key)) {
@@ -748,7 +749,7 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
                         /* Producer was excluded from compile: bind the zero
                          * "nothing" value of the port's type. */
                         source << "        const " << WireTypeToCpp(port.type) << " "
-                               << port.name << " = " << WireTypeToCpp(port.type) << "{};\n";
+                               << port.name << " = " << WireTypeToCpp(port.type) << "();\n";
                         continue;
                     }
                     if (port.optional) {
@@ -789,7 +790,7 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
                                << (paramType ? WireTypeToCpp(*paramType) : "rte::Dimensionless")
                                << " " << key << " = "
                                << (paramType ? WireTypeToCpp(*paramType) : "rte::Dimensionless")
-                               << "{};\n";
+                               << "();\n";
                         continue;
                     }
                     error = "parameterInput '" + key + "' of node '" + node->id +
@@ -809,7 +810,8 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
             }
 
             if (classBased) {
-                source << "        auto& instance = state." << node->id << ".instance;\n";
+                source << "        " << *ExtractClassName(nodeType->classHeader)
+                       << "& instance = state." << node->id << ".instance;\n";
                 auto used = UsedIdentifiers(nodeType->inlineCode);
                 for (const auto& [key, value] : node->parameters) {
                     if (used.count(key)) {
@@ -921,7 +923,7 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
             source << "    {\n";
             for (const auto& port : nodeType->outputPorts) {
                 source << "        state." << node->id << "." << port.name
-                       << " = " << WireTypeToCpp(port.type) << "{};\n";
+                       << " = " << WireTypeToCpp(port.type) << "();\n";
             }
             source << "    }\n";
         }
@@ -956,11 +958,11 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
             const std::string setterName = "set_" + node->id + "_cached";
             const std::string getterName = "get_" + node->id + "_cached";
             source << "static void " << setterName << "(void* state, float value) {\n";
-            source << "    auto* s = static_cast<" << domainTitle << "State*>(state);\n";
+            source << "    " << domainTitle << "State* s = static_cast<" << domainTitle << "State*>(state);\n";
             source << "    s->" << node->id << ".Cached = value;\n";
             source << "}\n\n";
             source << "static float " << getterName << "(const void* state) {\n";
-            source << "    const auto* s = static_cast<const " << domainTitle
+            source << "    const " << domainTitle << "State* s = static_cast<const " << domainTitle
                    << "State*>(state);\n";
             source << "    return s->" << node->id << ".Cached;\n";
             source << "}\n\n";
@@ -972,7 +974,7 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
         source << "const RteParamDesc g_" << domainCpp << "_configs[] = {\n";
         if (configCount == 0) {
             // Zero-length arrays are not legal C++; emit a sentinel and count 0.
-            source << "    {nullptr, nullptr, nullptr},\n";
+            source << "    {0, 0, 0},\n";
         } else {
             source << configEntries.str();
         }
@@ -998,7 +1000,7 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
             const std::string setterName = "set_" + node->id + "_stored";
             const std::string getterName = "get_" + node->id + "_stored";
             source << "static void " << setterName << "(void* state, float value) {\n";
-            source << "    auto* s = static_cast<" << domainTitle << "State*>(state);\n";
+            source << "    " << domainTitle << "State* s = static_cast<" << domainTitle << "State*>(state);\n";
             if (storedQty == NodeAPI::Quantity::Boolean) {
                 source << "    s->" << node->id << ".Stored = (value != 0.0f);\n";
             } else if (storedQty == NodeAPI::Quantity::Current) {
@@ -1010,7 +1012,7 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
             }
             source << "}\n\n";
             source << "static float " << getterName << "(const void* state) {\n";
-            source << "    const auto* s = static_cast<const " << domainTitle
+            source << "    const " << domainTitle << "State* s = static_cast<const " << domainTitle
                    << "State*>(state);\n";
             if (storedQty == NodeAPI::Quantity::Boolean) {
                 source << "    return s->" << node->id << ".Stored ? 1.0f : 0.0f;\n";
@@ -1029,7 +1031,7 @@ bool CodeGenerator::Generate(const std::string& outputDir, std::string& error) c
         }
         source << "const RteParamDesc g_" << domainCpp << "_vars[] = {\n";
         if (varCount == 0) {
-            source << "    {nullptr, nullptr, nullptr},\n";
+            source << "    {0, 0, 0},\n";
         } else {
             source << varEntries.str();
         }

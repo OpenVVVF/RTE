@@ -1,0 +1,21 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR c28x)
+
+set(CMAKE_C_COMPILER cl2000)
+set(CMAKE_CXX_COMPILER cl2000)
+set(CMAKE_ASM_COMPILER cl2000)
+set(CMAKE_AR ar2000)
+
+set(CMAKE_EXECUTABLE_SUFFIX_C ".out")
+set(CMAKE_EXECUTABLE_SUFFIX_CXX ".out")
+set(CMAKE_EXECUTABLE_SUFFIX_ASM ".out")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+set(RTE_C2000_FLAGS "-v28 -ml -mt --float_support=fpu32 --abi=eabi --tmu_support=tmu0 --fp_mode=relaxed")
+set(CMAKE_C_FLAGS_INIT "${RTE_C2000_FLAGS} --c11")
+set(CMAKE_CXX_FLAGS_INIT "${RTE_C2000_FLAGS}")
+set(CMAKE_ASM_FLAGS_INIT "${RTE_C2000_FLAGS}")
+set(CMAKE_C_FLAGS_DEBUG "--opt_level=off -g")
+set(CMAKE_CXX_FLAGS_DEBUG "--opt_level=off -g")
+set(CMAKE_C_FLAGS_RELEASE "--opt_level=3 --opt_for_speed=4")
+set(CMAKE_CXX_FLAGS_RELEASE "--opt_level=3 --opt_for_speed=4")

@@ -138,6 +138,72 @@ std::optional<ToolchainInfo> TryStarmClang(const std::filesystem::path& fwSrc,
     return info;
 }
 
+std::vector<std::filesystem::path> TiC2000CandidateDirs(
+    const std::filesystem::path& fwSrc) {
+    std::vector<std::filesystem::path> dirs = SplitPath();
+    auto addRoot = [&dirs](const std::filesystem::path& root) {
+        if (root.empty()) return;
+        if (root.filename() == "bin") dirs.push_back(root);
+        else dirs.push_back(root / "bin");
+    };
+    if (const char* configured = std::getenv("C2000_CGT")) addRoot(configured);
+    if (const char* configured = std::getenv("TI_C2000_CGT")) addRoot(configured);
+
+    auto scan = [&dirs](const std::filesystem::path& parent) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(parent, ec)) return;
+        for (const auto& entry : std::filesystem::directory_iterator(parent, ec)) {
+            if (!entry.is_directory()) continue;
+            const auto name = entry.path().filename().string();
+            if (name.find("ti-cgt-c2000_") == 0 || name.find("c2000-cgt-") == 0) {
+                dirs.push_back(entry.path() / "bin");
+            }
+        }
+    };
+
+    std::filesystem::path dir = fwSrc;
+    for (int i = 0; i < 8 && !dir.empty(); ++i, dir = dir.parent_path()) {
+        scan(dir / ".tools");
+        if (dir.parent_path() == dir) break;
+    }
+#ifndef _WIN32
+    scan("/opt/ti");
+    if (const char* home = std::getenv("HOME")) scan(std::filesystem::path(home) / "ti");
+#endif
+    return dirs;
+}
+
+std::optional<ToolchainInfo> TryTiC2000(const std::filesystem::path& fwSrc,
+                                        const std::filesystem::path& toolSearchRoot,
+                                        RTECodeEmitter::Logger& logger) {
+    const auto compiler = RTEAutomation::ExecutableName("cl2000");
+    std::optional<std::filesystem::path> compilerDir;
+    for (const auto& dir : TiC2000CandidateDirs(
+             toolSearchRoot.empty() ? fwSrc : toolSearchRoot)) {
+        if (std::filesystem::is_regular_file(dir / compiler)) {
+            compilerDir = dir;
+            break;
+        }
+    }
+    if (!compilerDir) {
+        logger.Debug("TI C2000 cl2000 compiler not found");
+        return std::nullopt;
+    }
+
+    ToolchainInfo info;
+    info.type = ToolchainType::TiC2000;
+    info.toolchainFile = fwSrc / "cmake" / "ti-c2000.cmake";
+    info.compilerDir = *compilerDir;
+    info.name = "ti-c2000";
+    if (!std::filesystem::is_regular_file(info.toolchainFile)) {
+        logger.Warning("Found cl2000 but toolchain file is missing: " +
+                       info.toolchainFile.string());
+        return std::nullopt;
+    }
+    logger.Info("Detected TI C2000 toolchain: " + (*compilerDir / compiler).string());
+    return info;
+}
+
 }  // namespace
 
 std::optional<ToolchainInfo> DetectToolchain(
@@ -156,6 +222,9 @@ std::optional<ToolchainInfo> DetectToolchain(
     }
     if (mode == "starm-clang") {
         return TryStarmClang(absFwSrc, absToolSearchRoot, logger);
+    }
+    if (mode == "ti-c2000" || mode == "c2000") {
+        return TryTiC2000(absFwSrc, absToolSearchRoot, logger);
     }
     if (mode == "auto") {
         if (auto gcc = TryGcc(absFwSrc, absToolSearchRoot, logger)) return gcc;

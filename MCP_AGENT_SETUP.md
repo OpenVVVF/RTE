@@ -53,8 +53,9 @@ ctest --test-dir build --output-on-failure -R 'RTECLI_mcp_flash_integration|RteC
 
 The full build compiles the current `rte` MCP/CLI server, `RTEStudio`, the
 automation and protocol libraries, and the other host targets. The tests
-exercise MCP discovery, telemetry, commands, main UART bridge flashing, and
-coprocessor DFU flashing using simulated ports, plus Studio's stopped-signal
+exercise MCP discovery, telemetry, commands, main UART bridge flashing,
+coprocessor DFU flashing, and simulated C2000 DSLite flashing, plus Studio's
+stopped-signal
 reporting through a local session; they do not touch hardware.
 If the build or tests fail, fix that before configuring a client. If the
 client was already configured, restart it after rebuilding so it launches
@@ -356,9 +357,13 @@ no coprocessor reflash is needed.
   the console remains usable. These lines are also kept in session exports.
 - `rte_flash` targets the main MCU over the Gen7 bridge by default. Set
   `target: "coproc"` for USB DFU; the coprocessor must already be in DFU
-  mode. `firmware` must name an existing `.elf`, `.hex`, or `.bin` image. The
-  MCP result is deliberately compact: success returns one confirmation and
-  failure returns one bounded error message. STM32CubeProgrammer byte dumps,
+  mode. STM32 `firmware` must name an existing `.elf`, `.hex`, or `.bin` image.
+  Set `target: "c2000"` to flash a linked `.out`/`.elf` through TI DSLite;
+  `connection` selects the `.ccxml` and defaults to the firmware's sibling
+  file. C2000 builds stage the LaunchPad connection automatically. UniFlash is
+  required, and normal LaunchPad standalone boot uses S1 1-UP, 2-UP, 3-DOWN.
+  The MCP result is deliberately compact: success returns one confirmation and
+  failure returns one bounded error message. Programmer byte dumps,
   percentages, and other progress lines are consumed by the wrapper and are
   never returned to the agent. Studio's local flash screen still shows its
   progress bar and log for a person operating the hardware.

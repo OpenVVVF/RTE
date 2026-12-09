@@ -37,6 +37,7 @@ RTE/
 │   └── NodeTemplates/      # Reusable node types for GUI + codegen
 ├── Images/
 │   ├── Gen6FW/             # STM32H7 base firmware image (HAL, startup, linker)
+│   ├── C2000/F28379D/      # TI C2000 LaunchPad base image (CPU1, driverlib, XDS100v2)
 │   ├── HostSim/            # Host simulator base image (graphs run on a PMSM plant)
 │   └── HostSIL/            # SIL: unmodified Gen6FW app code vs the HostSim plant
 ├── Lib/
@@ -169,6 +170,38 @@ After a successful default build, the CLI prints the artifact path and writes a
 manifest under the user cache (`~/.cache/rte/projects/...` on Linux,
 `~/Library/Caches/RTE/...` on macOS, and Local AppData on Windows). Override
 `--source-output` and `--build-dir` when a fixed workspace is required.
+
+## Build the TI C2000 firmware
+
+The initial C2000 target is CPU1 on the LAUNCHXL-F28379D. It provides
+`C2000.AdcIn`, `C2000.DacOut`, `C2000.EpwmOut`, `C2000.GpioIn`, and
+`C2000.GpioOut` templates, a 20 kHz ePWM-synchronous `tim_isr` domain, a 1 kHz
+`app_loop`, and IVP telemetry on the LaunchPad USB UART at 115200 baud.
+
+Install the pinned compiler and C2000Ware into the project-local `.tools/`
+directory (Linux x64 and macOS x64/arm64):
+
+```bash
+Tools/install_c2000_toolchain.sh
+```
+
+On Windows x64, run `Tools/install_c2000_toolchain.ps1` with PowerShell. RTE
+auto-detects both installations; no system-wide compiler installation or PATH
+change is required. Flashing additionally requires TI UniFlash/DSLite.
+
+```bash
+./build/bin/rte build \
+    --graph Assets/Examples/c2000_f28379d_launchpad.json \
+    --base-source Images/C2000/F28379D \
+    --templates Assets/NodeTemplates
+./build/bin/rte flash --target c2000 --firmware <printed-artifact-dir>/F28379D.out
+```
+
+The build stages the matching XDS100v2 `.ccxml` beside the `.out`; use
+`--connection FILE` or `RTE_DSLITE` for custom installations. GPIO0–23 are
+reserved for ePWM, GPIO42/43 for USB SCI, and GPIO31/34 are the LaunchPad LEDs.
+The TI compiler is C++03-only: use the C2000 blockset and scalar math templates;
+Au unit checking and unit-dependent templates are not yet available on C2000.
 
 ## Tools
 

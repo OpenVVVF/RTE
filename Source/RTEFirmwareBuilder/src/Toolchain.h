@@ -11,6 +11,7 @@ namespace RTEFirmwareBuilder {
 enum class ToolchainType {
     Gcc,
     StarmClang,
+    TiC2000,
     Custom,
 };
 

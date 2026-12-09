@@ -1,0 +1,31 @@
+{
+  "name": "f28379d_baseline",
+  "nodeTypes": [],
+  "nodes": [
+    {
+      "id": "Duty",
+      "type": "Values.Constant",
+      "displayName": "Safe PWM Duty",
+      "domain": "app_loop",
+      "position": {"x": 0.0, "y": 0.0},
+      "parameters": {"Value": "0.0", "In": "0.0"}
+    },
+    {
+      "id": "Pwm1A",
+      "type": "C2000.EpwmOut",
+      "displayName": "ePWM1A",
+      "domain": "tim_isr",
+      "position": {"x": 280.0, "y": 0.0},
+      "parameters": {"Module": "1", "Output": "1"}
+    }
+  ],
+  "connections": [],
+  "bridges": [
+    {
+      "id": "safe_duty",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+      "producer": {"nodeId": "Duty", "portName": "Out"},
+      "consumer": {"nodeId": "Pwm1A", "portName": "Duty"}
+    }
+  ]
+}

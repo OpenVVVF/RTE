@@ -191,11 +191,11 @@ bool GenerateEmptyDomainFiles(const std::filesystem::path& generatedDir,
     source << "    (void)state;\n";
     source << "}\n\n";
     source << "const RteParamDesc g_" << domainCpp << "_configs[] = {\n";
-    source << "    {nullptr, nullptr, nullptr},\n";
+    source << "    {0, 0, 0},\n";
     source << "};\n";
     source << "const size_t g_" << domainCpp << "_config_count = 0;\n\n";
     source << "const RteParamDesc g_" << domainCpp << "_vars[] = {\n";
-    source << "    {nullptr, nullptr, nullptr},\n";
+    source << "    {0, 0, 0},\n";
     source << "};\n";
     source << "const size_t g_" << domainCpp << "_var_count = 0;\n\n";
     source << "} // namespace app\n";

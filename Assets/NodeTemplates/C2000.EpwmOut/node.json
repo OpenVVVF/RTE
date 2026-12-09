@@ -1,0 +1,28 @@
+{
+  "id": "C2000.EpwmOut",
+  "displayName": "C2000 ePWM Out",
+  "defaultName": "Epwm",
+  "description": "Sets one F28379D ePWM A/B output duty cycle. All modules use the 20 kHz center-aligned carrier.",
+  "maxInstances": 0,
+  "isEntryPoint": false,
+  "domain": "tim_isr",
+  "inputPorts": [
+    {
+      "name": "Duty",
+      "description": "Duty cycle from 0 through 1; values outside this range are clamped.",
+      "direction": "input",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+    }
+  ],
+  "outputPorts": [],
+  "parameterTypes": {
+    "Module": {
+      "description": "ePWM module number, 1 through 12. GPIO0-23 are reserved for these outputs.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    },
+    "Output": {
+      "description": "ePWM output selector: 1=A, 2=B.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    }
+  }
+}

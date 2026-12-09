@@ -1,0 +1,34 @@
+{
+  "id": "C2000.AdcIn",
+  "displayName": "C2000 ADC In",
+  "defaultName": "Adc",
+  "description": "Reads one cached 12-bit F2837xD ADC channel sampled synchronously with ePWM1.",
+  "maxInstances": 0,
+  "isEntryPoint": true,
+  "domain": "",
+  "inputPorts": [],
+  "outputPorts": [
+    {
+      "name": "Raw",
+      "description": "Latest ADC result in counts, from 0 through 4095.",
+      "direction": "output",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+    },
+    {
+      "name": "Normalized",
+      "description": "Latest ADC result divided by 4095, normally spanning 0 through 1.",
+      "direction": "output",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+    }
+  ],
+  "parameterTypes": {
+    "Module": {
+      "description": "ADC module: 0=ADCA, 1=ADCB, 2=ADCC, 3=ADCD.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    },
+    "Channel": {
+      "description": "ADC input channel number, 0 through 15.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    }
+  }
+}

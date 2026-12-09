@@ -79,6 +79,10 @@ def main():
                              + (0x08001235).to_bytes(4, "little") + b"\xff" * 8)
         failing_firmware = root / "fail.bin"
         failing_firmware.write_bytes(firmware.read_bytes())
+        c2000_firmware = root / "F28379D.out"
+        c2000_firmware.write_bytes(b"test-c2000-image")
+        c2000_connection = root / "F28379D.ccxml"
+        c2000_connection.write_text("<configurations/>\n")
         log = root / "programmer.jsonl"
         programmer = root / "STM32_Programmer_CLI"
         programmer.write_text("#!/usr/bin/env python3\n"
@@ -381,6 +385,16 @@ def main():
             calls = [json.loads(line) for line in log.read_text().splitlines()]
             assert ["-c", "port=usb1", "-g", "0x08001235"] == calls[-1], calls
             assert "0x08000000" in calls[-2], calls
+            c2000 = request(server, 20, "tools/call", {"name": "rte_flash",
+                              "arguments": {"firmware": str(c2000_firmware),
+                                            "target": "c2000",
+                                            "programmer": str(programmer),
+                                            "connection": str(c2000_connection)}})
+            assert not c2000.get("isError"), c2000
+            assert c2000["structuredContent"]["target"] == "c2000", c2000
+            c2000_args = json.loads(log.read_text().splitlines()[-1])
+            assert c2000_args == ["-c", str(c2000_connection), "-e", "-f", "-v",
+                                  "-r", "0", str(c2000_firmware)], c2000_args
             failed = request(server, 14, "tools/call", {"name": "rte_flash",
                              "arguments": {"firmware": str(failing_firmware),
                                            "serial": str(bridge),
