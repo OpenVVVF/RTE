@@ -3,6 +3,12 @@
 /* A missing power-switch feedback after enable is a startup fault. */
 enum { POWER_STARTUP_TIMEOUT_MS = 150 };
 
+/* A feedback line that contradicts the commanded switch state must persist
+ * this long before tripping. The divider/clamp front end on the gate-power
+ * feedback nets has little noise margin, so a sub-window glitch must not cut
+ * gate power; a real rail loss outlasts it easily. */
+enum { FEEDBACK_CONFIRM_MS = 10 };
+
 static uint8_t input_bits(SafetyInputs inputs)
 {
     return (inputs.own_power_feedback ? 1u : 0u) |
@@ -36,6 +42,7 @@ void SafetyPolicy_Trip(SafetyPolicy *policy, SafetyFault fault)
     policy->faults |= (uint32_t)fault;
     policy->state = SAFETY_FAULT_LATCHED;
     policy->post_passed = false;
+    policy->feedback_suspect = SAFETY_TRIP_NONE;
     if (policy->trip_reason == SAFETY_TRIP_NONE) {
         policy->trip_reason = SAFETY_TRIP_INTERNAL;
     }
@@ -77,20 +84,39 @@ void SafetyPolicy_Update(SafetyPolicy *policy, SafetyInputs inputs,
     } else if (inputs.gate_fault) {
         trip(policy, SAFETY_FAULT_GATE_DRIVER,
              SAFETY_TRIP_GATE_DRIVER, inputs);
-    } else if (!inputs.main_power_feedback) {
-        trip(policy, SAFETY_FAULT_POWER_NO_FEEDBACK,
-             SAFETY_TRIP_MAIN_POWER_FEEDBACK_LOST, inputs);
-    } else if (policy->state == SAFETY_ARMED) {
-        if (!inputs.own_power_feedback) {
-            trip(policy, SAFETY_FAULT_POWER_NO_FEEDBACK,
-                 SAFETY_TRIP_OWN_POWER_FEEDBACK_LOST, inputs);
+    } else {
+        /* Feedback reads contradicting the commanded switch state arm a
+         * pending trip and only latch after FEEDBACK_CONFIRM_MS. Heartbeat
+         * and gate-fault trips above stay immediate and preempt a pending
+         * confirmation. */
+        SafetyTripReason suspect = SAFETY_TRIP_NONE;
+        if (!inputs.main_power_feedback) {
+            suspect = SAFETY_TRIP_MAIN_POWER_FEEDBACK_LOST;
+        } else if (policy->state == SAFETY_ARMED &&
+                   !inputs.own_power_feedback) {
+            suspect = SAFETY_TRIP_OWN_POWER_FEEDBACK_LOST;
         }
-    } else if (inputs.own_power_feedback) {
-        policy->state = SAFETY_ARMED;
-    } else if ((uint32_t)(now_ms - policy->powering_since_ms) >=
-               POWER_STARTUP_TIMEOUT_MS) {
-        trip(policy, SAFETY_FAULT_POWER_NO_FEEDBACK,
-             SAFETY_TRIP_OWN_POWER_START_TIMEOUT, inputs);
+        if (suspect == SAFETY_TRIP_NONE) {
+            policy->feedback_suspect = SAFETY_TRIP_NONE;
+        } else if (policy->feedback_suspect != (uint8_t)suspect) {
+            policy->feedback_suspect = (uint8_t)suspect;
+            policy->feedback_suspect_since_ms = now_ms;
+        } else if ((uint32_t)(now_ms - policy->feedback_suspect_since_ms) >=
+                   FEEDBACK_CONFIRM_MS) {
+            trip(policy, SAFETY_FAULT_POWER_NO_FEEDBACK, suspect, inputs);
+        }
+
+        if (policy->state != SAFETY_FAULT_LATCHED) {
+            if (policy->state == SAFETY_ARMED) {
+                /* Armed and all feedbacks healthy: nothing to do. */
+            } else if (inputs.own_power_feedback) {
+                policy->state = SAFETY_ARMED;
+            } else if ((uint32_t)(now_ms - policy->powering_since_ms) >=
+                       POWER_STARTUP_TIMEOUT_MS) {
+                trip(policy, SAFETY_FAULT_POWER_NO_FEEDBACK,
+                     SAFETY_TRIP_OWN_POWER_START_TIMEOUT, inputs);
+            }
+        }
     }
 }
 

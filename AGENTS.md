@@ -70,3 +70,15 @@ not bypass that guard or repeat a completed hardware action to obtain discarded
 details. If a new host or firmware feature can return an unbounded collection,
 add compact defaults, server-side filtering or pagination, an equivalent
 manual `rte tool` route, and integration coverage.
+
+
+## Hardware state changes are human-only
+
+Never make irreversible hardware changes without explicit human confirmation:
+STM32 option bytes (Readout Protection/RDP, WRP, PCROP, BOOT options), fuses,
+one-time-programmable memory, and bootloader lifecycle states. RDP level 2 in
+particular permanently disables debug access and cannot be undone — it has
+already cost this project one board. Firmware flashing through `rte flash` /
+`Flasher` is normal work; writing option bytes is never agent work. The
+Flasher refuses option-byte arguments by design — do not bypass it by invoking
+STM32_Programmer_CLI (or any other programmer) directly.

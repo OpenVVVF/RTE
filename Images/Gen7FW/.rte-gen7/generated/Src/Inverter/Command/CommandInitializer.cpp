@@ -10,6 +10,7 @@ void registerCalibrationCommands(CommandManager& mgr);
 void registerFocCommands(CommandManager& mgr);
 void registerCanCommands(CommandManager& mgr);
 void registerOpenLoopCommands(CommandManager& mgr);
+void registerC2DiagnosticsCommands(CommandManager& mgr);
 void registerTraceCommands(CommandManager& mgr);
 void registerI2cCommands(CommandManager& mgr);
 
@@ -30,6 +31,7 @@ void initializeCommands() {
     registerFocCommands(mgr);
     registerCanCommands(mgr);
     registerOpenLoopCommands(mgr);
+    registerC2DiagnosticsCommands(mgr);
     registerTraceCommands(mgr);
     registerI2cCommands(mgr);
 }

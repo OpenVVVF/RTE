@@ -128,6 +128,15 @@ FlashResult RunProgrammer(const fs::path& programmer,
                           const std::vector<std::string>& arguments,
                           const FlashCallback& callback,
                           const std::string& toolName = "STM32CubeProgrammer") {
+    /* Option-byte operations (RDP/WRP/PCROP, ...) change irreversible
+     * hardware state and are a human-only decision. Refuse them here so no
+     * caller can flip them through the toolchain by accident. */
+    for (const std::string& arg : arguments) {
+        const std::string lower = Lower(arg);
+        if (lower.rfind("-ob", 0) == 0 || lower.find("rdp=") != std::string::npos)
+            return {false, "refused: option-byte operations (RDP/WRP/PCROP) are "
+                           "a human-only decision and cannot run through rte tooling"};
+    }
     ProcessSpec spec;
     spec.executable = programmer;
     spec.arguments = arguments;

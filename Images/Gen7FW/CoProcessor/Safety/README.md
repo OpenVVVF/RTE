@@ -46,7 +46,11 @@ before that independent shutdown path can be enabled.
   20 ms; absence of an edge
   for over 250 ms revokes power. The H7 stops sending edges on a critical
   fault and after 500 ms of stalled application loop while actuating.
-  When this latch has opened PWR2, the H7 `fault clear all` path requests the
+  A PWR1/PWR2 feedback read that contradicts the commanded switch state must
+  persist for 10 ms before it trips, so a brief glitch on the low-margin
+  divider/clamp front end cannot drop gate power mid-ride; heartbeat and
+  /FAULT trips remain immediate. When this latch has opened PWR2, the H7
+  `fault clear all` path requests the
   G474 clear with gate outputs held in reset. If a real DESAT left /FAULT low,
   the H7 briefly releases and reasserts gate reset while PWR2 and PWM remain
   off, and aborts recovery if /FAULT stays low. After the G474 reports `ARMED`,

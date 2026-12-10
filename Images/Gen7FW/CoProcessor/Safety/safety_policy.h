@@ -49,6 +49,13 @@ typedef struct {
     bool post_passed;
     SafetyTripReason trip_reason;
     uint8_t trip_inputs;
+    /* Feedback-loss confirmation window. A switch-feedback read that
+     * contradicts the commanded state must persist this long before it
+     * trips, so a brief glitch cannot drop gate power mid-ride.
+     * feedback_suspect holds the pending SafetyTripReason, or
+     * SAFETY_TRIP_NONE when no confirmation is running. */
+    uint8_t feedback_suspect;
+    uint32_t feedback_suspect_since_ms;
 } SafetyPolicy;
 
 /* A clear request is accepted only with the second power switch open, no

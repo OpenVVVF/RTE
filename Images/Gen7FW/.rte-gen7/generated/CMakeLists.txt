@@ -89,6 +89,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Src/Inverter/Command/Commands/FocCommands.cpp
     Src/Inverter/Command/Commands/CanCommands.cpp
     Src/Inverter/Command/Commands/OpenLoopCommands.cpp
+    Src/Inverter/Command/Commands/C2DiagnosticsCommands.cpp
+    Src/Inverter/Command/Commands/C2SelfTestCommands.cpp
     Src/Inverter/Command/Commands/TraceCommands.cpp
     Src/Inverter/Command/Commands/I2cCommands.cpp
     Src/Inverter/Control/ControlSupervisor.cpp
