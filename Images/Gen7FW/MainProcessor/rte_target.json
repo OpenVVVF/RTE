@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "gen7-main",
+  "build_target": "STM32CubeMX",
+  "executable_artifact": "STM32CubeMX.elf",
+  "binary_artifact": "STM32CubeMX.bin",
+  "flash_target": "main",
+  "protocol": "ivp",
+  "baud": 921600,
+  "serial_match": "OpenVVVF_Control_Board_Gen_7"
+}

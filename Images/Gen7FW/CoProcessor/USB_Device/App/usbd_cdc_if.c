@@ -5,6 +5,7 @@
 #include "usart.h"
 #include "safety_hardware.h"
 #include "bridge_dma_math.h"
+#include "c2_can_diagnostics.h"
 
 extern USBD_HandleTypeDef hUsbDeviceFS;
 uint8_t UserRxBufferFS[CDC_PORT_COUNT][APP_RX_DATA_SIZE];
@@ -15,6 +16,8 @@ static uint8_t uart_rx_dma[BRIDGE_RX_DMA_SIZE], uart_tx_ring[CDC_BRIDGE_BUF_SIZE
 static volatile uint32_t uart_rx_completed_halves;
 static volatile uint8_t uart_rx_restart_pending;
 static uint32_t uart_rx_consumed, uart_rx_scanned;
+static uint32_t uart_diag_scanned;
+static uint8_t uart_diag_match;
 static volatile uint16_t uart_tx_head, uart_tx_tail;
 static volatile uint8_t uart_tx_dma_active, uart_tx_dma_safety;
 static volatile uint16_t uart_tx_dma_length;
@@ -37,7 +40,7 @@ static char safety_active_frame[SAFETY_FAULT_WIRE_LENGTH];
 static volatile uint8_t safety_pending_valid;
 static volatile uint8_t safety_active;
 static uint8_t tx_at_line_boundary = 1u;
-enum { ACTION_NONE, ACTION_BOOTLOADER, ACTION_APP, ACTION_RESET, ACTION_STATUS };
+enum { ACTION_NONE, ACTION_BOOTLOADER, ACTION_APP, ACTION_RESET, ACTION_STATUS, ACTION_CANTEST, ACTION_CANSTATUS };
 
 static int8_t cdc_init(uint8_t), cdc_deinit(uint8_t);
 static int8_t cdc_control(uint8_t, uint8_t, uint8_t *, uint16_t);
@@ -75,7 +78,7 @@ static int8_t cdc_receive(uint8_t p,uint8_t*b,uint32_t*n){
   uart_tx_dropped+=*n-count;
   uart_tx_start();bridge_out_arm_if_ready();return USBD_OK;
  }
- else for(uint32_t i=0;i<*n;i++){uint8_t c=b[i];if(c=='\r'||c=='\n'){if(command_length){command[command_length]=0;if(!strcmp((char*)command,"BOOTLOADER"))requested_action=ACTION_BOOTLOADER;else if(!strcmp((char*)command,"APP"))requested_action=ACTION_APP;else if(!strcmp((char*)command,"RESET"))requested_action=ACTION_RESET;else if(!strcmp((char*)command,"STATUS"))requested_action=ACTION_STATUS;else send_control("ERROR UNKNOWN COMMAND\r\n");command_length=0;}}else if(command_length<sizeof(command)-1U)command[command_length++]=c;else command_length=0;}
+ else for(uint32_t i=0;i<*n;i++){uint8_t c=b[i];if(c=='\r'||c=='\n'){if(command_length){command[command_length]=0;if(!strcmp((char*)command,"BOOTLOADER"))requested_action=ACTION_BOOTLOADER;else if(!strcmp((char*)command,"APP"))requested_action=ACTION_APP;else if(!strcmp((char*)command,"RESET"))requested_action=ACTION_RESET;else if(!strcmp((char*)command,"STATUS"))requested_action=ACTION_STATUS;else if(!strcmp((char*)command,"CANTEST"))requested_action=ACTION_CANTEST;else if(!strcmp((char*)command,"CANSTATUS"))requested_action=ACTION_CANSTATUS;else send_control("ERROR UNKNOWN COMMAND\r\n");command_length=0;}}else if(command_length<sizeof(command)-1U)command[command_length++]=c;else command_length=0;}
  USBD_CDC_SetRxBuffer(&hUsbDeviceFS,p,UserRxBufferFS[p]);USBD_CDC_ReceivePacket(&hUsbDeviceFS,p);return USBD_OK;}
 static int8_t cdc_tx_complete(uint8_t p,uint8_t*b,uint32_t*n,uint8_t e){(void)b;(void)n;(void)e;usb_tx_busy[p]=0;return USBD_OK;}
 uint8_t CDC_Transmit_FS(uint8_t p,uint8_t*b,uint16_t n){
@@ -163,6 +166,8 @@ static void uart_dma_start(void){
  uart_rx_completed_halves=0u;
  uart_rx_consumed=0u;
  uart_rx_scanned=0u;
+ uart_diag_scanned=0u;
+ uart_diag_match=0u;
  bridge_rx_last_poll_ms=UINT32_MAX;
  uart_rx_restart_pending=0u;
  DMA1_Channel1->CPAR=(uint32_t)(uintptr_t)&USART3->RDR;
@@ -313,9 +318,30 @@ static uint32_t uart_rx_produced(void){
  __DMB();
  return BridgeDma_RxProduced(halves,pending,remaining);
 }
+static void uart_diag_scan(uint32_t produced){
+ static const char marker[]="!C2CAN";
+ if(produced-uart_diag_scanned>BRIDGE_RX_DMA_SIZE){
+  uart_diag_scanned=produced-BRIDGE_RX_DMA_SIZE;
+  uart_diag_match=0u;
+ }
+ while(uart_diag_scanned!=produced){
+  const uint8_t c=uart_rx_dma[uart_diag_scanned&(BRIDGE_RX_DMA_SIZE-1U)];
+  ++uart_diag_scanned;
+  if(c==(uint8_t)marker[uart_diag_match]){
+   ++uart_diag_match;
+   if(marker[uart_diag_match]=='\0'){
+    C2CanDiagnostics_Request();
+    uart_diag_match=0u;
+   }
+  }else{
+   uart_diag_match=c==(uint8_t)marker[0]?1u:0u;
+  }
+ }
+}
 static void reset_main(GPIO_PinState boot){SafetyHardware_PlanMainReset();HAL_GPIO_WritePin(BOOTSEL_MAIN_MCU_GPIO_Port,BOOTSEL_MAIN_MCU_Pin,boot);HAL_Delay(20);HAL_GPIO_WritePin(RESET_MAIN_MCU_GPIO_Port,RESET_MAIN_MCU_Pin,GPIO_PIN_RESET);HAL_Delay(50);HAL_GPIO_WritePin(RESET_MAIN_MCU_GPIO_Port,RESET_MAIN_MCU_Pin,GPIO_PIN_SET);bridge_app_wait_since=HAL_GetTick();bridge_reset_active=0;HAL_Delay(100);HAL_GPIO_WritePin(BOOTSEL_MAIN_MCU_GPIO_Port,BOOTSEL_MAIN_MCU_Pin,GPIO_PIN_RESET);}
 static void send_control(const char*s){size_t n=strlen(s);if(n>APP_TX_DATA_SIZE)return;memcpy(UserTxBufferFS[1],s,n);CDC_Transmit_FS(1,UserTxBufferFS[1],(uint16_t)n);}
 void CDC_Bridge_Process(void){
+ C2CanDiagnostics_Update();
  bridge_out_arm_if_ready();
  const uint8_t action=requested_action;
  if(action){
@@ -331,6 +357,21 @@ void CDC_Bridge_Process(void){
     reset_main(GPIO_PIN_RESET);
     send_control(action==ACTION_APP?"APP OK\r\n":"RESET OK\r\n");
    }else send_control("ERROR UART CONFIG\r\n");
+  }else if(action==ACTION_CANTEST){
+   C2CanDiagnostics_Request();
+   send_control("CANTEST OK\r\n");
+  }else if(action==ACTION_CANSTATUS){
+   C2CanDiagnosticsStatus can_status;
+   C2CanDiagnostics_GetStatus(&can_status);
+   char can_response[224];
+   snprintf(can_response,sizeof(can_response),
+    "CANTEST active=%u started=%u,%u requests=%lu rx=%lu,%lu replies=%lu,%lu beacons=%lu,%lu\r\n",
+    can_status.active,can_status.started[0],can_status.started[1],
+    (unsigned long)can_status.requests,
+    (unsigned long)can_status.rx_main[0],(unsigned long)can_status.rx_main[1],
+    (unsigned long)can_status.tx_reply[0],(unsigned long)can_status.tx_reply[1],
+    (unsigned long)can_status.tx_beacon[0],(unsigned long)can_status.tx_beacon[1]);
+   send_control(can_response);
   }else{
    const SafetyPolicy *safety=SafetyHardware_Status();
    char response[256];
@@ -372,6 +413,8 @@ void CDC_Bridge_Process(void){
   uart_rx_completed_halves=0u;
   uart_rx_consumed=0u;
   uart_rx_scanned=0u;
+  uart_diag_scanned=0u;
+  uart_diag_match=0u;
   DMA1_Channel1->CNDTR=BRIDGE_RX_DMA_SIZE;
   uart_rx_restart_pending=0u;
   DMA1_Channel1->CCR|=DMA_CCR_EN;
@@ -379,6 +422,7 @@ void CDC_Bridge_Process(void){
   if(!irq_state)__enable_irq();
  }
  const uint32_t produced=uart_rx_produced();
+ uart_diag_scan(produced);
  if(bridge_waiting_for_app&&!bridge_reset_active){
   uint32_t scan=uart_rx_scanned;
   if(produced-scan>BRIDGE_RX_DMA_SIZE)scan=produced-BRIDGE_RX_DMA_SIZE;

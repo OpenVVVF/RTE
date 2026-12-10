@@ -272,6 +272,7 @@
     }
   ],
   "name": "induction_vhz",
+  "target": "gen7-main",
   "nodeTypes": [
     {
       "classDefinition": "",

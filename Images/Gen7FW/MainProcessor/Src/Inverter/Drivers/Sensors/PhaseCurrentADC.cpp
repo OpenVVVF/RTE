@@ -23,6 +23,28 @@
 
 #include <cstdio>
 #include <cmath>
+#include <type_traits>
+#include <utility>
+
+namespace {
+
+template <typename T, typename = void>
+struct HasCurrentFrame : std::false_type {};
+
+template <typename T>
+struct HasCurrentFrame<T, std::void_t<
+    decltype(std::declval<T&>().CurrentFrame.Iq.in(au::amperes))>> : std::true_type {};
+
+template <typename T>
+bool readTorqueCurrent(T& state, float& iq_a) {
+    if constexpr (HasCurrentFrame<T>::value) {
+        iq_a = state.CurrentFrame.Iq.in(au::amperes);
+        return true;
+    }
+    return false;
+}
+
+} // namespace
 
 namespace Inverter {
 
@@ -616,6 +638,10 @@ void PhaseCurrentADC::onInjectedConversionComplete() {
 
     /* Spike event recorder: synchronized raw currents + encoder snapshot for
      * glitch forensics (see `spikes` shell command). */
+    float duty_u = 0.0f;
+    float duty_v = 0.0f;
+    float duty_w = 0.0f;
+    PWM_GetTrackedActiveDuties(&duty_u, &duty_v, &duty_w);
     spikeRecorder().onSample(HAL_GetTick(),
                              static_cast<uint16_t>(m_raw_u_sig),
                              static_cast<uint16_t>(m_raw_v_sig),
@@ -625,9 +651,7 @@ void PhaseCurrentADC::onInjectedConversionComplete() {
                              encoderADC().extrapolatedAngleDeg(),
                              static_cast<uint16_t>(encoderADC().lastRawSin()),
                              static_cast<uint16_t>(encoderADC().lastRawCos()),
-                             appState.tim_isr.Svpwm.Duty_A,
-                             appState.tim_isr.Svpwm.Duty_B,
-                             appState.tim_isr.Svpwm.Duty_C);
+                             duty_u, duty_v, duty_w);
 
     /* Software overcurrent protection.  Requires several consecutive
      * samples over threshold: at high bus voltage a single switching
@@ -648,13 +672,14 @@ void PhaseCurrentADC::onInjectedConversionComplete() {
 
     /* SG-06 over-torque safety chain: filtered multi-sample trip when the
      * measured torque current exceeds 110% of the calibrated max
-     * (Motor.MaxTorqueCurrentA).  The dq frame is the generated graph's
-     * measurement, live for every actuation path; three consecutive samples
-     * reject single-sample noise.  The immediate TIM1 break makes this the
-     * fast, precise trip — the derived AWD backstop stays armed wider
-     * (110% + the established noise guard) and never pre-empts it. */
-    if (m_over_torque_max_a > 0.0f) {
-        const float iq_a = appState.tim_isr.CurrentFrame.Iq.in(au::amperes);
+     * (Motor.MaxTorqueCurrentA).  This applies to graphs exposing a dq
+     * CurrentFrame; other graph types retain the independent phase-current
+     * checks above.  Three consecutive samples reject single-sample noise.
+     * The immediate TIM1 break makes this the fast, precise trip — the
+     * derived AWD backstop stays armed wider (110% + the established noise
+     * guard) and never pre-empts it. */
+    float iq_a = 0.0f;
+    if (m_over_torque_max_a > 0.0f && readTorqueCurrent(appState.tim_isr, iq_a)) {
         if (std::fabs(iq_a) > 1.10f * m_over_torque_max_a) {
             if (++m_over_torque_count >= OVER_TORQUE_CONSEC_SAMPLES) {
                 m_over_torque_count = 0;
@@ -665,6 +690,8 @@ void PhaseCurrentADC::onInjectedConversionComplete() {
         } else {
             m_over_torque_count = 0;
         }
+    } else {
+        m_over_torque_count = 0;
     }
 
     /* Feed the pole estimator at the ADC sample rate.  Pass raw encoder

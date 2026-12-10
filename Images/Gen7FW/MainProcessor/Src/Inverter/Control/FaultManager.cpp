@@ -1,4 +1,5 @@
 #include "Inverter/Control/FaultManager.h"
+#include "Inverter/Control/C2Diagnostics.h"
 #include "Inverter/Telemetry.h"
 #include "Inverter/Drivers/GateDriver/gate_driver.h"
 #include "Inverter/Drivers/PWM/pwm.h"
@@ -136,10 +137,12 @@ void FaultManager::raise(FaultSource src, FaultReason reason) {
     }
 
     /* Critical sources can arrive from ADC/SPI/DMA IRQs. Open all six PWM
-     * switches immediately; the application loop then performs the slower
-     * gate-reset and power-off actions. */
+     * switches immediately unless the C2 diagnostic image's full override is
+     * active; the application loop then performs the slower gate-reset and
+     * power-off actions. */
     const FaultMeta* raised_meta = metaFor(src);
-    if (raised_meta != nullptr && raised_meta->severity == FaultSeverity::Critical) {
+    if (raised_meta != nullptr && raised_meta->severity == FaultSeverity::Critical &&
+        !C2Diagnostics::safetySuppressed()) {
         TIM1->EGR = TIM_EGR_BG;
     }
 
@@ -378,6 +381,7 @@ void FaultManager::service() {
 }
 
 void FaultManager::executeSafetyActions() {
+    if (C2Diagnostics::safetySuppressed()) return;
     if (!isSeverityActive(FaultSeverity::Critical)) {
         /* Reset the one-shot so the next critical fault logs/shuts down again. */
         const uint32_t primask = irqSave();

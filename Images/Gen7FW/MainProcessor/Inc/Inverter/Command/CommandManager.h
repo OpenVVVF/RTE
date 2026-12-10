@@ -27,7 +27,7 @@ private:
 
     bool nameEquals(const char* a, const char* b);
 
-    static constexpr size_t MAX_CMDS = 64;
+    static constexpr size_t MAX_CMDS = 96;
     std::array<CommandInterface*, MAX_CMDS> commands_;
     size_t count_ = 0;
     CommandContext* context_ = nullptr;

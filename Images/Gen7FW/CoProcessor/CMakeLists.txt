@@ -45,12 +45,14 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Safety/safety_policy.c
     Safety/safety_heartbeat.c
     Safety/safety_hardware.c
+    Diagnostics/c2_can_diagnostics.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ../../../Lib/SafetyFaultLink/include
     Safety
+    Diagnostics
 )
 
 # Add project symbols (macros)

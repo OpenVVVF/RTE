@@ -16,12 +16,57 @@
 #include "main.h"
 
 #include "../../../generated/domain_tim_isr_generated.h"
+#include "../../../generated/rte_build_info.h"
 
 #include <cmath>
+#include <type_traits>
+#include <utility>
 
 namespace Inverter {
 
 namespace {
+
+constexpr bool manifestContains(const char* text, const char* needle) {
+    if (!*needle) return true;
+    for (; *text; ++text) {
+        const char* candidate = text;
+        const char* expected = needle;
+        while (*candidate && *expected && *candidate == *expected) {
+            ++candidate;
+            ++expected;
+        }
+        if (!*expected) return true;
+    }
+    return false;
+}
+
+constexpr bool graphUsesEncoderFeedback() {
+    return manifestContains(RTE_BUILD_MANIFEST, "\"type\":\"Custom.EncoderAngle\"") ||
+           manifestContains(RTE_BUILD_MANIFEST, "\"type\":\"Sensors.Encoder\"");
+}
+
+template <typename T, typename = void>
+struct HasTorqueLossSignals : std::false_type {};
+
+template <typename T>
+struct HasTorqueLossSignals<T, std::void_t<
+    decltype(std::declval<T&>().CurrentFrame.Iq.in(au::amperes)),
+    decltype(std::declval<T&>().IqGate.Out),
+    decltype(std::declval<T&>().VectorPi.RequestedQ.in(au::volts)),
+    decltype(std::declval<T&>().CfgVoltLimit.Value)>> : std::true_type {};
+
+template <typename T>
+bool readTorqueLossSignals(T& state, float& iq_a, float& iq_ref,
+                           float& vq_req, float& voltage_fraction) {
+    if constexpr (HasTorqueLossSignals<T>::value) {
+        iq_a = state.CurrentFrame.Iq.in(au::amperes);
+        iq_ref = state.IqGate.Out;
+        vq_req = state.VectorPi.RequestedQ.in(au::volts);
+        voltage_fraction = state.CfgVoltLimit.Value;
+        return true;
+    }
+    return false;
+}
 
 void resetGeneratedState() {
     const uint32_t primask = __get_PRIMASK();
@@ -114,7 +159,7 @@ bool ControlSupervisor::start() {
      * measured on this bench as a real >300 A phase spike when start was
      * issued at ~-2000 RPM on a 50 V bus.  Refuse: the safe state for a
      * fast-spinning rotor is six-switch-open until it coasts down. */
-    {
+    if (graphUsesEncoderFeedback()) {
         const float vdc_v = Inverter::dcLinkVoltageSensor().voltage();
         float lambda_wb = 0.0f;
         if (RteParamStore::isReady()) {
@@ -140,13 +185,14 @@ bool ControlSupervisor::start() {
         }
     }
 
-    /* Rotor-feedback guard: never drive blind.  Learned bounds are stale
-     * evidence — a disconnected encoder leaves them valid while the sin/cos
-     * rail — so the live signal must be plausible at start time.  Refusal
-     * leaves everything untouched (no gate startup, no PWM, no state
-     * change), like the spinning-rotor guard.  Warning-latched encoder
-     * faults do not block on their own; the live signal is the gate. */
-    if (!Inverter::encoderADC().feedbackValid()) {
+    /* Rotor-feedback guard for graphs that consume encoder feedback: never
+     * drive blind.  Learned bounds are stale evidence — a disconnected
+     * encoder leaves them valid while the sin/cos rail — so the live signal
+     * must be plausible at start time.  Open-loop graphs do not require an
+     * encoder.  Refusal leaves everything untouched (no gate startup, no
+     * PWM, no state change), like the spinning-rotor guard.  Warning-latched
+     * encoder faults do not block on their own; the live signal is the gate. */
+    if (graphUsesEncoderFeedback() && !Inverter::encoderADC().feedbackValid()) {
         Telemetry::printf("[SUP] ERROR: encoder feedback invalid (bounds/raw sin/cos at rail or amplitude collapsed); refusing to drive blind");
         return false;
     }
@@ -209,9 +255,12 @@ bool ControlSupervisor::start() {
     }
 
     /* Lock the encoder sample stream onto the control timebase (TIM1 TRGO2
-     * update events) so the FOC never sees a stall/catch-up angle step from
-     * the independent TIM2 clock beating against TIM1. */
-    Inverter::encoderADC().useSynchronizedTrigger(true);
+     * update events) when the graph uses encoder feedback, so FOC never sees
+     * a stall/catch-up angle step from the independent TIM2 clock beating
+     * against TIM1. */
+    if (graphUsesEncoderFeedback()) {
+        Inverter::encoderADC().useSynchronizedTrigger(true);
+    }
 
     m_state = State::Running;
     Telemetry::log("control_state", stateName());
@@ -317,29 +366,37 @@ void ControlSupervisor::service() {
          * gates bounces above 2 A in ~50 % of samples, so the discriminator
          * is a filtered |iq| far below any operating current while the
          * q-axis request is clamped at the bus limit — never the clamp
-         * alone. */
-        m_iq_abs_ema += TORQUE_LOSS_IQ_EMA_ALPHA *
-                        (std::fabs(appState.tim_isr.CurrentFrame.Iq.in(au::amperes)) - m_iq_abs_ema);
-        const float iq_ref = appState.tim_isr.IqGate.Out;
-        const float vq_req = appState.tim_isr.VectorPi.RequestedQ.in(au::volts);
-        const float vq_limit = platform_voltage_limit(
-            Inverter::dcLinkVoltageSensor().voltage(),
-            appState.tim_isr.CfgVoltLimit.Value);
-        const bool saturated = vq_limit > 1.0f &&
-                               std::fabs(vq_req) >= TORQUE_LOSS_VQ_LIMIT_FRAC * vq_limit;
-        const bool torque_absent =
-            m_iq_abs_ema < TORQUE_LOSS_IQ_EMA_MAX_A &&
-            std::fabs(iq_ref) >= TORQUE_LOSS_IQ_REF_MIN_A &&
-            saturated;
-        if (torque_absent) {
-            if (m_torque_loss_since == 0) {
-                m_torque_loss_since = HAL_GetTick();
-            } else if (HAL_GetTick() - m_torque_loss_since >= TORQUE_LOSS_DEBOUNCE_MS) {
-                FaultManager::instance().raise(FaultSource::TorqueLoss,
-                                               FaultReason::TorqueLossAbsent);
+         * alone.  This FOC-specific check only compiles for graphs that
+         * expose the corresponding generated signals. */
+        float iq_a = 0.0f;
+        float iq_ref = 0.0f;
+        float vq_req = 0.0f;
+        float voltage_fraction = 0.0f;
+        if (readTorqueLossSignals(appState.tim_isr, iq_a, iq_ref,
+                                  vq_req, voltage_fraction)) {
+            m_iq_abs_ema += TORQUE_LOSS_IQ_EMA_ALPHA *
+                            (std::fabs(iq_a) - m_iq_abs_ema);
+            const float vq_limit = platform_voltage_limit(
+                Inverter::dcLinkVoltageSensor().voltage(), voltage_fraction);
+            const bool saturated = vq_limit > 1.0f &&
+                                   std::fabs(vq_req) >= TORQUE_LOSS_VQ_LIMIT_FRAC * vq_limit;
+            const bool torque_absent =
+                m_iq_abs_ema < TORQUE_LOSS_IQ_EMA_MAX_A &&
+                std::fabs(iq_ref) >= TORQUE_LOSS_IQ_REF_MIN_A &&
+                saturated;
+            if (torque_absent) {
+                if (m_torque_loss_since == 0) {
+                    m_torque_loss_since = HAL_GetTick();
+                } else if (HAL_GetTick() - m_torque_loss_since >= TORQUE_LOSS_DEBOUNCE_MS) {
+                    FaultManager::instance().raise(FaultSource::TorqueLoss,
+                                                   FaultReason::TorqueLossAbsent);
+                }
+            } else {
+                m_torque_loss_since = 0;
             }
         } else {
             m_torque_loss_since = 0;
+            m_iq_abs_ema = 0.0f;
         }
     } else {
         m_gate_not_ready_since = 0;

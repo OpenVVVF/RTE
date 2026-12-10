@@ -256,9 +256,9 @@ public:
     /**
      * @brief Perform safety actions for active Critical faults.
      *
-     * Call once per main-loop iteration after service().  This forces a TIM1
-     * software break, asserts the gate-driver reset line, and turns off the
-     * gate-driver power rail.
+     * Call once per main-loop iteration after service().  Unless the C2
+     * diagnostic full override is active, this forces a TIM1 software break,
+     * asserts the gate-driver reset line, and turns off the gate-driver power rail.
      */
     void executeSafetyActions();
 
