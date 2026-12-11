@@ -37,12 +37,6 @@
       "frame": "scalar",
       "dtype": "f32"
     },
-    "Dt": {
-      "description": "Update period in seconds.",
-      "quantity": "dimensionless",
-      "frame": "scalar",
-      "dtype": "f32"
-    },
     "Value": {
       "description": "Persistent current output state.",
       "quantity": "dimensionless",

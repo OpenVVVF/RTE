@@ -69,7 +69,62 @@
       "id": "c_cfg_slew",
       "to": {
         "nodeId": "FreqSlew",
-        "portName": "Rate"
+        "portName": "RateUp"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "CfgSlewDownRate",
+        "portName": "Value"
+      },
+      "id": "c_cfg_slew_down",
+      "to": {
+        "nodeId": "FreqSlew",
+        "portName": "RateDown"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "CfgFswHz",
+        "portName": "Value"
+      },
+      "id": "c_cfg_fsw",
+      "to": {
+        "nodeId": "ModulationScheduler",
+        "portName": "FloorHz"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "CfgSyncEnterHz",
+        "portName": "Value"
+      },
+      "id": "c_cfg_sync_enter",
+      "to": {
+        "nodeId": "ModulationScheduler",
+        "portName": "EnterHz"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "CfgSyncExitHz",
+        "portName": "Value"
+      },
+      "id": "c_cfg_sync_exit",
+      "to": {
+        "nodeId": "ModulationScheduler",
+        "portName": "ExitHz"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "ModulationScheduler",
+        "portName": "FswHz"
+      },
+      "id": "c_scheduler_fsw",
+      "to": {
+        "nodeId": "PwmFrequency",
+        "portName": "RequestedHz"
       }
     },
     {
@@ -80,6 +135,17 @@
       "id": "c_slew_to_angle",
       "to": {
         "nodeId": "AngleGen",
+        "portName": "Hz"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "FreqSlew",
+        "portName": "Out"
+      },
+      "id": "c_slew_to_scheduler",
+      "to": {
+        "nodeId": "ModulationScheduler",
         "portName": "Hz"
       }
     },
@@ -102,6 +168,17 @@
       "id": "c_angle_to_vhz",
       "to": {
         "nodeId": "VHzGen",
+        "portName": "Theta"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "AngleGen",
+        "portName": "Theta"
+      },
+      "id": "c_angle_to_scheduler",
+      "to": {
+        "nodeId": "ModulationScheduler",
         "portName": "Theta"
       }
     },
@@ -206,8 +283,52 @@
     },
     {
       "from": {
+        "nodeId": "PwmFrequency",
+        "portName": "AppliedHz"
+      },
+      "id": "c_log_fsw",
+      "to": {
+        "nodeId": "LogFsw",
+        "portName": "Value"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "PwmFrequency",
+        "portName": "UpdateHz"
+      },
+      "id": "c_log_pwm_update",
+      "to": {
+        "nodeId": "LogPwmUpdate",
+        "portName": "Value"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "ModulationScheduler",
+        "portName": "Active"
+      },
+      "id": "c_log_sync",
+      "to": {
+        "nodeId": "LogSync",
+        "portName": "Value"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "ModulationScheduler",
+        "portName": "PulseCount"
+      },
+      "id": "c_log_pulse_count",
+      "to": {
+        "nodeId": "LogPulseCount",
+        "portName": "Value"
+      }
+    },
+    {
+      "from": {
         "nodeId": "VHzGen",
-        "portName": "V_Alpha"
+        "portName": "V_Mag"
       },
       "id": "c_log_vmag",
       "to": {
@@ -1869,7 +1990,7 @@
       "displayName": "Slew Rate Limiter",
       "domain": "",
       "id": "Control.Slew",
-      "inlineCode": "/* Rate-limited reference follower: Out tracks In at max Rate units/sec.\n * On control start Value resets to the graph default, so references ramp\n * smoothly from zero instead of stepping. */\nconst float target = In;\nconst float step = Rate * Dt;\nfloat v = Value;\nif (target > v + step) {\n    v += step;\n} else if (target < v - step) {\n    v -= step;\n} else {\n    v = target;\n}\nValue = v;\nOut = Value;\n",
+      "inlineCode": "/* Rate-limited reference follower: Out tracks In at max Rate units/sec.\n * On control start Value resets to the graph default, so references ramp\n * smoothly from zero instead of stepping. */\nconst float target = In;\nconst float step = Rate * platform_get_current_domain_dt();\nfloat v = Value;\nif (target > v + step) {\n    v += step;\n} else if (target < v - step) {\n    v -= step;\n} else {\n    v = target;\n}\nValue = v;\nOut = Value;\n",
       "inputPorts": [
         {
           "description": "Target value for the limiter to follow.",
@@ -1899,12 +2020,6 @@
         }
       ],
       "parameterTypes": {
-        "Dt": {
-          "description": "Update period in seconds.",
-          "dtype": "f32",
-          "frame": "scalar",
-          "quantity": "dimensionless"
-        },
         "Rate": {
           "description": "Maximum absolute rate of change in units per second.",
           "dtype": "f32",
@@ -3015,7 +3130,7 @@
       "displayName": "Angle Integrator",
       "domain": "",
       "id": "induction.AngleIntegrator",
-      "inlineCode": "Angle += Hz * 6.28318530718f * Dt;\nwhile (Angle >= 6.28318530718f) Angle -= 6.28318530718f;\nwhile (Angle < 0.0f) Angle += 6.28318530718f;\nTheta = Angle;\n",
+      "inlineCode": "Angle += Hz * 6.28318530718f * platform_get_current_domain_dt();\nwhile (Angle >= 6.28318530718f) Angle -= 6.28318530718f;\nwhile (Angle < 0.0f) Angle += 6.28318530718f;\nTheta = Angle;\n",
       "inputPorts": [
         {
           "description": "Electrical frequency in Hz.",
@@ -3050,13 +3165,211 @@
           "dtype": "f32",
           "frame": "scalar",
           "quantity": "dimensionless"
+        }
+      }
+    },
+    {
+      "classDefinition": "",
+      "classHeader": "",
+      "constructorCode": "",
+      "defaultName": "DualRateSlew",
+      "description": "Rate-limits a reference with independent increasing and decreasing rates.",
+      "displayName": "Dual-Rate Frequency Ramp",
+      "domain": "",
+      "id": "induction.DualRateSlew",
+      "inlineCode": "float v = Value;\nconst float rate = In > v ? RateUp : RateDown;\nif (!(rate > 0.0f)) {\n    v = In;\n} else {\n    const float step = rate * platform_get_current_domain_dt();\n    if (In > v + step) v += step;\n    else if (In < v - step) v -= step;\n    else v = In;\n}\nValue = v;\nOut = v;\n",
+      "inputPorts": [
+        {
+          "description": "Target value for the limiter to follow.",
+          "direction": "input",
+          "name": "In",
+          "optional": false,
+          "type": {
+            "dtype": "f32",
+            "frame": "scalar",
+            "quantity": "dimensionless"
+          }
+        }
+      ],
+      "isEntryPoint": false,
+      "maxInstances": 0,
+      "outputPorts": [
+        {
+          "description": "Rate-limited output value.",
+          "direction": "output",
+          "name": "Out",
+          "optional": false,
+          "type": {
+            "dtype": "f32",
+            "frame": "scalar",
+            "quantity": "dimensionless"
+          }
+        }
+      ],
+      "parameterTypes": {
+        "RateDown": {
+          "description": "Decreasing rate in units per second; zero or negative applies immediately.",
+          "dtype": "f32",
+          "frame": "scalar",
+          "quantity": "dimensionless"
         },
-        "Dt": {
-          "description": "Update period in seconds.",
+        "RateUp": {
+          "description": "Increasing rate in units per second; zero or negative applies immediately.",
+          "dtype": "f32",
+          "frame": "scalar",
+          "quantity": "dimensionless"
+        },
+        "Value": {
+          "description": "Persistent current output state.",
           "dtype": "f32",
           "frame": "scalar",
           "quantity": "dimensionless"
         }
+      }
+    },
+    {
+      "classDefinition": "",
+      "classHeader": "",
+      "constructorCode": "",
+      "defaultName": "PwmFrequency",
+      "description": "Sets TIM1 switching frequency at runtime and reports the applied frequencies.",
+      "displayName": "PWM Switching Frequency",
+      "domain": "",
+      "id": "induction.PwmFrequency",
+      "inlineCode": "AppliedHz = platform_pwm_set_frequency(RequestedHz);\nUpdateHz = platform_pwm_get_update_frequency();\n",
+      "inputPorts": [
+        {
+          "description": "Requested switching frequency; the platform clamps it to 300..16000 Hz.",
+          "direction": "input",
+          "name": "RequestedHz",
+          "optional": false,
+          "type": {
+            "dtype": "f32",
+            "frame": "scalar",
+            "quantity": "dimensionless"
+          }
+        }
+      ],
+      "isEntryPoint": false,
+      "maxInstances": 0,
+      "outputPorts": [
+        {
+          "description": "Actual switching frequency after clamping and timer quantization.",
+          "direction": "output",
+          "name": "AppliedHz",
+          "optional": false,
+          "type": {
+            "dtype": "f32",
+            "frame": "scalar",
+            "quantity": "dimensionless"
+          }
+        },
+        {
+          "description": "Actual TIM1 update ISR frequency.",
+          "direction": "output",
+          "name": "UpdateHz",
+          "optional": false,
+          "type": {
+            "dtype": "f32",
+            "frame": "scalar",
+            "quantity": "dimensionless"
+          }
+        }
+      ],
+      "parameterTypes": {}
+    },
+    {
+      "classDefinition": "",
+      "classHeader": "",
+      "constructorCode": "",
+      "defaultName": "NPulseScheduler",
+      "description": "Selects N-pulse operation with hysteresis and chooses the TIM1 frequency for each mode.",
+      "displayName": "SVPWM / N-Pulse Scheduler",
+      "domain": "",
+      "id": "induction.NPulseScheduler",
+      "inlineCode": "const float magnitude = fabsf(Hz);\nif (NPulseActive) {\n    if (magnitude <= ExitHz) NPulseActive = 0.0f;\n} else {\n    if (magnitude >= EnterHz) NPulseActive = 1.0f;\n}\nUseNPulse = NPulseActive != 0.0f;\nActive = NPulseActive;\nFswHz = NPulseActive ? HighTimerHz : LowFswHz;\n",
+      "inputPorts": [
+        {"name": "Hz", "description": "Electrical fundamental frequency in hertz.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "isEntryPoint": false,
+      "maxInstances": 0,
+      "outputPorts": [
+        {"name": "FswHz", "description": "Requested TIM1 switching frequency for the active mode.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "UseNPulse", "description": "True while the N-pulse modulator is selected.", "direction": "output", "optional": false, "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Active", "description": "Numeric 0/1 N-pulse state for telemetry.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "parameterTypes": {
+        "EnterHz": {"description": "Absolute fundamental frequency at which N-pulse mode is entered.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "ExitHz": {"description": "Absolute fundamental frequency at which SVPWM mode is restored.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "HighTimerHz": {"description": "TIM1 frequency used to resolve N-pulse switching angles; actual gate edges occur only at pattern transitions.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "LowFswHz": {"description": "TIM1 frequency in SVPWM mode.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "NPulseActive": {"description": "Persistent scheduler state.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+      }
+    },
+    {
+      "classDefinition": "",
+      "classHeader": "",
+      "constructorCode": "",
+      "defaultName": "HybridModulator",
+      "description": "Passes through SVPWM duties or generates three-phase quarter-wave-symmetric N-pulse duties from up to eight editable angles per quarter cycle.",
+      "displayName": "Hybrid SVPWM / N-Pulse Modulator",
+      "domain": "",
+      "id": "induction.HybridModulator",
+      "inlineCode": "float duty_a = SvpwmA;\nfloat duty_b = SvpwmB;\nfloat duty_c = SvpwmC;\nif (UseNPulse) {\n    constexpr float PI = 3.14159265358979323846f;\n    constexpr float TWO_PI = 6.28318530717958647692f;\n    constexpr float DEG_TO_RAD = 0.01745329251994329577f;\n    float angles[8] = {\n        Angle1 * DEG_TO_RAD, Angle2 * DEG_TO_RAD,\n        Angle3 * DEG_TO_RAD, Angle4 * DEG_TO_RAD,\n        Angle5 * DEG_TO_RAD, Angle6 * DEG_TO_RAD,\n        Angle7 * DEG_TO_RAD, Angle8 * DEG_TO_RAD\n    };\n    int count = static_cast<int>(AngleCount + 0.5f);\n    if (count < 0) count = 0;\n    if (count > 8) count = 8;\n    for (int i = 0; i < count; ++i) {\n        if (!isfinite(angles[i])) angles[i] = 0.0f;\n        if (angles[i] < 0.0f) angles[i] = 0.0f;\n        if (angles[i] > PI * 0.5f) angles[i] = PI * 0.5f;\n    }\n    for (int i = 1; i < count; ++i) {\n        float value = angles[i];\n        int j = i;\n        while (j > 0 && angles[j - 1] > value) {\n            angles[j] = angles[j - 1];\n            --j;\n        }\n        angles[j] = value;\n    }\n    const float offsets[3] = {PI * 0.5f, PI * 0.5f - 2.0f * PI / 3.0f,\n                              PI * 0.5f + 2.0f * PI / 3.0f};\n    float duties[3];\n    for (int phase = 0; phase < 3; ++phase) {\n        float theta = fmodf(Theta + offsets[phase], TWO_PI);\n        if (theta < 0.0f) theta += TWO_PI;\n        bool high = theta < PI;\n        float quarter = high ? theta : theta - PI;\n        if (quarter > PI * 0.5f) quarter = PI - quarter;\n        for (int i = 0; i < count; ++i) {\n            if (quarter >= angles[i]) high = !high;\n        }\n        duties[phase] = high ? 100.0f : 0.0f;\n    }\n    duty_a = duties[0];\n    duty_b = duties[1];\n    duty_c = duties[2];\n}\nDuty_A = duty_a;\nDuty_B = duty_b;\nDuty_C = duty_c;\n",
+      "inputPorts": [
+        {"name": "Theta", "description": "Electrical angle in radians.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "UseNPulse", "description": "True selects the N-pulse pattern; false passes through SVPWM duties.", "direction": "input", "optional": false, "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}},
+        {"name": "SvpwmA", "description": "SVPWM phase-A duty in percent.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "SvpwmB", "description": "SVPWM phase-B duty in percent.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "SvpwmC", "description": "SVPWM phase-C duty in percent.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "isEntryPoint": false,
+      "maxInstances": 0,
+      "outputPorts": [
+        {"name": "Duty_A", "description": "Selected phase-A duty in percent.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Duty_B", "description": "Selected phase-B duty in percent.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Duty_C", "description": "Selected phase-C duty in percent.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "parameterTypes": {
+        "Angle1": {"description": "First switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Angle2": {"description": "Second switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Angle3": {"description": "Third switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Angle4": {"description": "Fourth switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Angle5": {"description": "Fifth switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Angle6": {"description": "Sixth switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Angle7": {"description": "Seventh switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Angle8": {"description": "Eighth switching angle in electrical degrees, 0..90.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "AngleCount": {"description": "Number of active switching angles, 0..8; zero produces six-step square-wave output.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+      }
+    },
+    {
+      "classDefinition": "",
+      "classHeader": "",
+      "constructorCode": "",
+      "defaultName": "SyncScheduler",
+      "description": "Selects 15/7/3/1-pulse synchronous SVPWM while keeping switching frequency at or above a configurable floor.",
+      "displayName": "Synchronous SVPWM Scheduler",
+      "domain": "",
+      "id": "induction.SyncScheduler",
+      "inlineCode": "const float magnitude = fabsf(Hz);\nif (SyncActive) {\n    if (magnitude <= ExitHz) {\n        SyncActive = 0.0f;\n        PulseState = 15.0f;\n    }\n} else if (magnitude >= EnterHz) {\n    SyncActive = 1.0f;\n    PulseState = 15.0f;\n}\n\nif (SyncActive) {\n    float desired = 15.0f;\n    if (magnitude >= FloorHz) desired = 1.0f;\n    else if (magnitude * 3.0f >= FloorHz) desired = 3.0f;\n    else if (magnitude * 7.0f >= FloorHz) desired = 7.0f;\n    if (fabsf(Theta - PreviousTheta) > 3.14159265358979323846f) {\n        PulseState = desired;\n    }\n} else {\n    PulseState = 15.0f;\n}\n\nFswHz = SyncActive ? PulseState * magnitude : FloorHz;\nif (FswHz < FloorHz) FswHz = FloorHz;\nPulseCount = PulseState;\nActive = SyncActive;\nPreviousTheta = Theta;\n",
+      "inputPorts": [
+        {"name": "Hz", "description": "Electrical fundamental frequency in hertz.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Theta", "description": "Wrapped electrical angle used to apply ratio changes at cycle boundaries.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "isEntryPoint": false,
+      "maxInstances": 0,
+      "outputPorts": [
+        {"name": "FswHz", "description": "Requested switching frequency: pulse count times absolute fundamental, with the floor applied.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Active", "description": "Numeric 0/1 synchronous-mode state.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "PulseCount", "description": "Active pulses per electrical cycle: 15, 7, 3, or 1.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "parameterTypes": {
+        "EnterHz": {"description": "Absolute fundamental frequency at which synchronous mode is entered.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "ExitHz": {"description": "Absolute fundamental frequency at which asynchronous 300 Hz SVPWM is restored.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "FloorHz": {"description": "Minimum effective switching frequency.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "PreviousTheta": {"description": "Previous electrical angle for wrap detection.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "PulseState": {"description": "Persistent active pulse count.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "SyncActive": {"description": "Persistent synchronous-mode state.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
       }
     },
     {
@@ -3068,7 +3381,7 @@
       "displayName": "V/Hz to Alpha/Beta",
       "domain": "",
       "id": "induction.VHzToAlphaBeta",
-      "inlineCode": "float vmag = fabsf(Hz) * VoltsPerHz + BoostVolts;\nif (vmag < 0.0f) vmag = 0.0f;\nV_Alpha = rte::Volts(vmag * cosf(Theta));\nV_Beta  = rte::Volts(vmag * sinf(Theta));\n",
+      "inlineCode": "float vmag = fabsf(Hz) * VoltsPerHz + BoostVolts;\nif (vmag < 0.0f) vmag = 0.0f;\nV_Alpha = rte::Volts(vmag * cosf(Theta));\nV_Beta  = rte::Volts(vmag * sinf(Theta));\nV_Mag   = rte::Volts(vmag);\n",
       "inputPorts": [
         {
           "description": "Electrical frequency in Hz.",
@@ -3111,6 +3424,17 @@
           "description": "Stationary-frame beta-axis voltage.",
           "direction": "output",
           "name": "V_Beta",
+          "optional": false,
+          "type": {
+            "dtype": "f32",
+            "frame": "scalar",
+            "quantity": "voltage"
+          }
+        },
+        {
+          "description": "Requested alpha-beta voltage vector magnitude in peak line-neutral volts.",
+          "direction": "output",
+          "name": "V_Mag",
           "optional": false,
           "type": {
             "dtype": "f32",
@@ -3169,20 +3493,115 @@
     {
       "displayName": "",
       "domain": "tim_isr",
+      "id": "CfgSlewDownRate",
+      "parameters": {
+        "Cached": "0.0",
+        "DefaultValue": "20.0",
+        "Key": "Induction.SlewDownRateHzPs"
+      },
+      "position": {
+        "x": 150.0,
+        "y": 340.0
+      },
+      "type": "Values.Config"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
       "id": "FreqSlew",
       "parameterInputs": [
-        "Rate"
+        "RateUp",
+        "RateDown"
       ],
       "parameters": {
-        "Dt": "0.0002",
-        "Rate": "20.0",
+        "RateDown": "20.0",
+        "RateUp": "20.0",
         "Value": "0.0"
       },
       "position": {
         "x": 541.0,
         "y": 80.0
       },
-      "type": "Control.Slew"
+      "type": "induction.DualRateSlew"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "CfgFswHz",
+      "parameters": {
+        "Cached": "0.0",
+        "DefaultValue": "300.0",
+        "Key": "Induction.FswHz"
+      },
+      "position": {
+        "x": 150.0,
+        "y": 600.0
+      },
+      "type": "Values.Config"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "CfgSyncEnterHz",
+      "parameters": {
+        "Cached": "0.0",
+        "DefaultValue": "20.0",
+        "Key": "Induction.SyncEnterHz"
+      },
+      "position": {
+        "x": 150.0,
+        "y": 780.0
+      },
+      "type": "Values.Config"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "CfgSyncExitHz",
+      "parameters": {
+        "Cached": "0.0",
+        "DefaultValue": "18.0",
+        "Key": "Induction.SyncExitHz"
+      },
+      "position": {
+        "x": 150.0,
+        "y": 960.0
+      },
+      "type": "Values.Config"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "ModulationScheduler",
+      "parameterInputs": [
+        "FloorHz",
+        "EnterHz",
+        "ExitHz"
+      ],
+      "parameters": {
+        "EnterHz": "20.0",
+        "ExitHz": "18.0",
+        "FloorHz": "300.0",
+        "PreviousTheta": "0.0",
+        "PulseState": "15.0",
+        "SyncActive": "0.0"
+      },
+      "position": {
+        "x": 541.0,
+        "y": 780.0
+      },
+      "type": "induction.SyncScheduler"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "PwmFrequency",
+      "parameters": {},
+      "position": {
+        "x": 847.0,
+        "y": 1080.0
+      },
+      "type": "induction.PwmFrequency"
     },
     {
       "displayName": "",
@@ -3219,8 +3638,7 @@
       "domain": "tim_isr",
       "id": "AngleGen",
       "parameters": {
-        "Angle": "0.0",
-        "Dt": "0.0002"
+        "Angle": "0.0"
       },
       "position": {
         "x": 847.0,
@@ -3289,6 +3707,58 @@
       "position": {
         "x": 847.0,
         "y": 628.0
+      },
+      "type": "Debug.TelemetryLog"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "LogFsw",
+      "parameters": {
+        "Key": "ind_fsw_hz"
+      },
+      "position": {
+        "x": 847.0,
+        "y": 780.0
+      },
+      "type": "Debug.TelemetryLog"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "LogPwmUpdate",
+      "parameters": {
+        "Key": "ind_pwm_update_hz"
+      },
+      "position": {
+        "x": 847.0,
+        "y": 930.0
+      },
+      "type": "Debug.TelemetryLog"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "LogSync",
+      "parameters": {
+        "Key": "ind_sync_active"
+      },
+      "position": {
+        "x": 847.0,
+        "y": 1230.0
+      },
+      "type": "Debug.TelemetryLog"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "LogPulseCount",
+      "parameters": {
+        "Key": "ind_pulse_count"
+      },
+      "position": {
+        "x": 847.0,
+        "y": 1380.0
       },
       "type": "Debug.TelemetryLog"
     },

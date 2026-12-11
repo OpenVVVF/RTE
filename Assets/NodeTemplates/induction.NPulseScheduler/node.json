@@ -1,0 +1,59 @@
+{
+  "id": "induction.NPulseScheduler",
+  "displayName": "SVPWM / N-Pulse Scheduler",
+  "defaultName": "NPulseScheduler",
+  "description": "Selects N-pulse operation with hysteresis and chooses the TIM1 frequency for each mode.",
+  "maxInstances": 0,
+  "isEntryPoint": false,
+  "domain": "",
+  "inputPorts": [
+    {
+      "name": "Hz",
+      "description": "Electrical fundamental frequency in hertz.",
+      "direction": "input",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+    }
+  ],
+  "outputPorts": [
+    {
+      "name": "FswHz",
+      "description": "Requested TIM1 switching frequency for the active mode.",
+      "direction": "output",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+    },
+    {
+      "name": "UseNPulse",
+      "description": "True while the N-pulse modulator is selected.",
+      "direction": "output",
+      "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}
+    },
+    {
+      "name": "Active",
+      "description": "Numeric 0/1 N-pulse state for telemetry.",
+      "direction": "output",
+      "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+    }
+  ],
+  "parameterTypes": {
+    "LowFswHz": {
+      "description": "TIM1 frequency in SVPWM mode.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    },
+    "HighTimerHz": {
+      "description": "TIM1 frequency used to resolve N-pulse switching angles; actual gate edges occur only at pattern transitions.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    },
+    "EnterHz": {
+      "description": "Absolute fundamental frequency at which N-pulse mode is entered.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    },
+    "ExitHz": {
+      "description": "Absolute fundamental frequency at which SVPWM mode is restored.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    },
+    "NPulseActive": {
+      "description": "Persistent scheduler state.",
+      "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"
+    }
+  }
+}

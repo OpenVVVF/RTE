@@ -1,0 +1,26 @@
+{
+  "id": "induction.SyncScheduler",
+  "displayName": "Synchronous SVPWM Scheduler",
+  "defaultName": "SyncScheduler",
+  "description": "Selects 15/7/3/1-pulse synchronous SVPWM while keeping switching frequency at or above a configurable floor.",
+  "maxInstances": 0,
+  "isEntryPoint": false,
+  "domain": "",
+  "inputPorts": [
+    {"name": "Hz", "description": "Electrical fundamental frequency in hertz.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Theta", "description": "Wrapped electrical angle used to apply ratio changes at cycle boundaries.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+  ],
+  "outputPorts": [
+    {"name": "FswHz", "description": "Requested switching frequency: pulse count times absolute fundamental, with the floor applied.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Active", "description": "Numeric 0/1 synchronous-mode state.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "PulseCount", "description": "Active pulses per electrical cycle: 15, 7, 3, or 1.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+  ],
+  "parameterTypes": {
+    "FloorHz": {"description": "Minimum effective switching frequency.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "EnterHz": {"description": "Absolute fundamental frequency at which synchronous mode is entered.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "ExitHz": {"description": "Absolute fundamental frequency at which asynchronous 300 Hz SVPWM is restored.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "SyncActive": {"description": "Persistent synchronous-mode state.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "PulseState": {"description": "Persistent active pulse count.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "PreviousTheta": {"description": "Previous electrical angle for wrap detection.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+  }
+}

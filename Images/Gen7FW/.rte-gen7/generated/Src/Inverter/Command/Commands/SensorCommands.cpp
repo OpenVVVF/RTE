@@ -7,6 +7,7 @@
 #include "Inverter/Drivers/Sensors/DcLinkVoltageSensor.h"
 #include "Inverter/Drivers/Sensors/DcLinkCurrentSensor.h"
 #include "Inverter/Drivers/Sensors/MAX22530.h"
+#include "Inverter/Drivers/Storage/RteParamStore.h"
 #include "Inverter/Telemetry.h"
 #include "Inverter/platform_api.h"
 
@@ -111,13 +112,18 @@ public:
 class MaxCfgOvCommand : public CommandInterface {
 public:
     MaxCfgOvCommand()
-      : CommandInterface("maxcfg_ov", "Set DC-link overvoltage threshold",
-            ArgSpec{"volts", "V", 0.001f, 190.0f, 0.0f, true, ArgSpec::FLOAT}) {}
+      : CommandInterface("maxcfg_ov", "Set and save DC-link overvoltage threshold",
+            ArgSpec{"volts", "V", 0.001f, 400.0f, 0.0f, true, ArgSpec::FLOAT}) {}
 
     void execute(const ArgValue* args, CommandContext&) override {
         DcLinkVoltageSensor& vdc = dcLinkVoltageSensor();
         if (vdc.setOvervoltageThreshold(args[0].f_val)) {
-            Telemetry::printf("[SHELL] Vbus OV threshold set to %.3f V", static_cast<double>(args[0].f_val));
+            const bool saved = Inverter::RteParamStore::isReady() &&
+                Inverter::RteParamStore::set("Hw.DcLink.OvTripV", args[0].f_val) &&
+                Inverter::RteParamStore::flush();
+            Telemetry::printf("[SHELL] Vbus OV threshold set to %.3f V (%s)",
+                              static_cast<double>(args[0].f_val),
+                              saved ? "saved to FRAM" : "live only; FRAM save failed");
         } else {
             Telemetry::printf("[SHELL] failed to set OV threshold");
         }

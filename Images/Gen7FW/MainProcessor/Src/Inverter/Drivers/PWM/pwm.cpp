@@ -115,10 +115,11 @@ void PWM_SetFrequency(uint32_t freq_hz)
     pwm_switching_freq_hz = (float)TIM1_CLOCK_HZ /
                             (2.0f * (float)(arr + 1U) * (float)(psc + 1U));
 
-    /* Default to one update event per switching period (RCR=1), matching the
-     * open-loop SPWM convention.  FOC mode will override this when enabled. */
-    TIM1->RCR = 1U;
-    pwm_update_freq_hz = pwm_switching_freq_hz;
+    /* Preserve the active control-path update convention when a graph changes
+     * frequency at runtime. */
+    TIM1->RCR = foc_active ? 0U : 1U;
+    pwm_update_freq_hz = foc_active ? 2.0f * pwm_switching_freq_hz
+                                    : pwm_switching_freq_hz;
 }
 
 void PWM_SetDeadTime(uint32_t deadtime_ns)

@@ -27,6 +27,42 @@ struct TimIsrState {
 
     CfgSlewRateState CfgSlewRate;
 
+    struct CfgSlewDownRateState {
+        rte::Dimensionless Value;
+        rte::Dimensionless Cached;
+        rte::Dimensionless DefaultValue;
+        const char* Key;
+    };
+
+    CfgSlewDownRateState CfgSlewDownRate;
+
+    struct CfgFswHzState {
+        rte::Dimensionless Value;
+        rte::Dimensionless Cached;
+        rte::Dimensionless DefaultValue;
+        const char* Key;
+    };
+
+    CfgFswHzState CfgFswHz;
+
+    struct CfgSyncEnterHzState {
+        rte::Dimensionless Value;
+        rte::Dimensionless Cached;
+        rte::Dimensionless DefaultValue;
+        const char* Key;
+    };
+
+    CfgSyncEnterHzState CfgSyncEnterHz;
+
+    struct CfgSyncExitHzState {
+        rte::Dimensionless Value;
+        rte::Dimensionless Cached;
+        rte::Dimensionless DefaultValue;
+        const char* Key;
+    };
+
+    CfgSyncExitHzState CfgSyncExitHz;
+
     struct CfgVoltsPerHzState {
         rte::Dimensionless Value;
         rte::Dimensionless Cached;
@@ -53,7 +89,6 @@ struct TimIsrState {
 
     struct FreqSlewState {
         rte::Dimensionless Out;
-        rte::Dimensionless Dt;
         rte::Dimensionless Value;
     };
 
@@ -68,7 +103,6 @@ struct TimIsrState {
     struct AngleGenState {
         rte::Dimensionless Theta;
         rte::Dimensionless Angle;
-        rte::Dimensionless Dt;
     };
 
     AngleGenState AngleGen;
@@ -82,9 +116,21 @@ struct TimIsrState {
     struct VHzGenState {
         rte::Voltage V_Alpha;
         rte::Voltage V_Beta;
+        rte::Voltage V_Mag;
     };
 
     VHzGenState VHzGen;
+
+    struct ModulationSchedulerState {
+        rte::Dimensionless FswHz;
+        rte::Dimensionless Active;
+        rte::Dimensionless PulseCount;
+        rte::Dimensionless PreviousTheta;
+        rte::Dimensionless PulseState;
+        rte::Dimensionless SyncActive;
+    };
+
+    ModulationSchedulerState ModulationScheduler;
 
     struct LogAngleState {
         const char* Key;
@@ -105,6 +151,25 @@ struct TimIsrState {
     };
 
     LogVmagState LogVmag;
+
+    struct PwmFrequencyState {
+        rte::Dimensionless AppliedHz;
+        rte::Dimensionless UpdateHz;
+    };
+
+    PwmFrequencyState PwmFrequency;
+
+    struct LogSyncState {
+        const char* Key;
+    };
+
+    LogSyncState LogSync;
+
+    struct LogPulseCountState {
+        const char* Key;
+    };
+
+    LogPulseCountState LogPulseCount;
 
     struct PwmOutState {
     };
@@ -128,6 +193,18 @@ struct TimIsrState {
     };
 
     DwState dw;
+
+    struct LogFswState {
+        const char* Key;
+    };
+
+    LogFswState LogFsw;
+
+    struct LogPwmUpdateState {
+        const char* Key;
+    };
+
+    LogPwmUpdateState LogPwmUpdate;
 
 };
 

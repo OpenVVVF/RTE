@@ -42,6 +42,13 @@ void platform_pwm_set(float du, float dv, float dw);
  */
 void platform_pwm_set_voltage_vector(float valpha, float vbeta, float vdc);
 
+/**
+ * @brief Apply a graph-requested switching frequency, clamped to 300..16000 Hz.
+ * @return Actual switching frequency after timer quantization.
+ */
+float platform_pwm_set_frequency(float requested_hz);
+float platform_pwm_get_update_frequency(void);
+
 /* Physical-voltage modulation and coherent generated-current feedback. */
 void platform_modulate(float alpha_v, float beta_v, float bus_v,
                        float* du, float* dv, float* dw);

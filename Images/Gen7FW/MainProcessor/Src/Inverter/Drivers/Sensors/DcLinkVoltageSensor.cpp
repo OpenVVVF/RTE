@@ -14,6 +14,8 @@ namespace {
 /* Default scaled-voltage offset observed when the high-voltage input is at
  * 0 V.  This is converted to raw ADC volts using the configured scale. */
 constexpr float DEFAULT_VZERO_OFFSET_SCALED_V = 0;
+constexpr float MAX_OV_THRESHOLD_V = 400.0f;
+constexpr char OV_THRESHOLD_KEY[] = "Hw.DcLink.OvTripV";
 
 /* Global hardware instance.  Construction only stores pointers; HAL calls
  * happen later in init(). */
@@ -48,15 +50,21 @@ DcLinkVoltageSensor::DcLinkVoltageSensor(MAX22530& adc,
 bool DcLinkVoltageSensor::init() {
     m_initialized = m_adc.init();
     if (m_initialized) {
+        float configured_ov = m_ov_threshold_v;
+        if (RteParamStore::get(OV_THRESHOLD_KEY, &configured_ov) &&
+            std::isfinite(configured_ov) && configured_ov > 0.0f &&
+            configured_ov <= MAX_OV_THRESHOLD_V) {
+            m_ov_threshold_v = configured_ov;
+        }
         (void)applyComparatorThresholds();
     }
     return m_initialized;
 }
 
 bool DcLinkVoltageSensor::setOvervoltageThreshold(float v) {
-    /* A 200 V capacitor bank must not lose its 190 V software comparator
-     * limit through a shell command. Lower limits remain available. */
-    if (!std::isfinite(v) || v <= 0.0f || v > 190.0f) return false;
+    /* The conservative default protects a 200 V-class capacitor bank. Higher
+     * thresholds are an explicit per-unit configuration for other C2 variants. */
+    if (!std::isfinite(v) || v <= 0.0f || v > MAX_OV_THRESHOLD_V) return false;
     m_ov_threshold_v = v;
     return applyComparatorThresholds();
 }

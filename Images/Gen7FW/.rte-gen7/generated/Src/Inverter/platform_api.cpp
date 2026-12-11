@@ -56,6 +56,20 @@ void platform_pwm_set_voltage_vector(float valpha, float vbeta, float vdc) {
     }
 }
 
+float platform_pwm_set_frequency(float requested_hz) {
+    if (!std::isfinite(requested_hz)) return PWM_GetFrequency();
+    if (requested_hz < 300.0f) requested_hz = 300.0f;
+    if (requested_hz > 16000.0f) requested_hz = 16000.0f;
+    if (std::fabs(requested_hz - PWM_GetFrequency()) >= 0.49f) {
+        PWM_SetFrequency(static_cast<uint32_t>(requested_hz + 0.5f));
+    }
+    return PWM_GetFrequency();
+}
+
+float platform_pwm_get_update_frequency(void) {
+    return PWM_GetUpdateFrequency();
+}
+
 /* --------------------------------------------------------------------------
  * Sensor inputs
  * -------------------------------------------------------------------------- */
