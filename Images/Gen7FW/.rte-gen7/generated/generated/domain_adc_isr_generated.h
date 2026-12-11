@@ -4,14 +4,25 @@
 
 #include <stdint.h>
 #include "InverterCodegen/RteQuantity.h"
+#include "bridges_generated.h"
 
 namespace app {
 
 struct AdcIsrState {
-    struct NoopAdcState {
+    struct PhaseCurrents1State {
+        rte::Current I_A;
+        rte::Current I_B;
+        rte::Current I_C;
+        rte::Dimensionless Diudt;
+        rte::Dimensionless Divdt;
+        rte::Dimensionless BurstTimeUs;
+        rte::Boolean InvertPolarity;
+        rte::Dimensionless PrevBurstUs;
+        rte::Dimensionless PrevIuA;
+        rte::Dimensionless PrevIvA;
     };
 
-    NoopAdcState noop_adc;
+    PhaseCurrents1State PhaseCurrents1;
 
 };
 

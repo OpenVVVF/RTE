@@ -7,11 +7,36 @@
 #include "main.h"
 #include "adc.h"
 #include "dma.h"
+#include "../../../generated/rte_build_info.h"
 
 #include <cmath>
 #include <cstring>
 
 namespace Inverter {
+
+static constexpr bool graphUsesEncoderFeedback() {
+    const char* needle = "\"type\":\"Sensors.Encoder\"";
+    for (const char* text = RTE_BUILD_MANIFEST; *text; ++text) {
+        const char* candidate = text;
+        const char* expected = needle;
+        while (*candidate && *expected && *candidate == *expected) {
+            ++candidate;
+            ++expected;
+        }
+        if (!*expected) return true;
+    }
+    needle = "\"type\":\"Custom.EncoderAngle\"";
+    for (const char* text = RTE_BUILD_MANIFEST; *text; ++text) {
+        const char* candidate = text;
+        const char* expected = needle;
+        while (*candidate && *expected && *candidate == *expected) {
+            ++candidate;
+            ++expected;
+        }
+        if (!*expected) return true;
+    }
+    return false;
+}
 
 static EncoderADC s_instance;
 static DMA_HandleTypeDef hdma_adc2_enc;
@@ -645,8 +670,8 @@ void EncoderADC::diagnose() {
     const uint32_t now_ms = HAL_GetTick();
     /* An idle encoder stream can be disconnected during bench setup. Trip
      * only when closed-loop actuation depends on position feedback. */
-    const bool encoder_required = platform_control_outputs_enabled() ||
-                                  focControlManager().isRunning();
+    const bool encoder_required = focControlManager().isRunning() ||
+                                  (platform_control_outputs_enabled() && graphUsesEncoderFeedback());
 
     /* Mechanical speed, evaluated here (main loop) rather than in the DMA
      * ISR: per-sample angle deltas at 10 kHz multiply angle noise by the

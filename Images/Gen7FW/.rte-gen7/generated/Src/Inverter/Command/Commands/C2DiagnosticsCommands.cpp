@@ -79,6 +79,26 @@ constexpr uint32_t PHASE_MASKS[3] = {
 };
 constexpr uint32_t ALL_PHASE_MASK = PHASE_MASKS[0] | PHASE_MASKS[1] | PHASE_MASKS[2];
 constexpr char PHASE_NAMES[3] = {'U', 'V', 'W'};
+constexpr uint16_t PHASE_GPIO_MASK = GPIO_PIN_8 | GPIO_PIN_9 | GPIO_PIN_10 |
+                                     GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13;
+
+void restorePhasePins() {
+    HAL_TIM_MspPostInit(&htim1);
+}
+
+void driveStaticPhasePins(uint8_t phase, uint8_t side) {
+    GPIO_InitTypeDef gpio = {};
+    __HAL_RCC_GPIOE_CLK_ENABLE();
+    HAL_GPIO_WritePin(GPIOE, PHASE_GPIO_MASK, GPIO_PIN_RESET);
+    gpio.Pin = PHASE_GPIO_MASK;
+    gpio.Mode = GPIO_MODE_OUTPUT_PP;
+    gpio.Pull = GPIO_NOPULL;
+    gpio.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    HAL_GPIO_Init(GPIOE, &gpio);
+    const uint16_t selected = static_cast<uint16_t>(
+        GPIO_PIN_8 << (phase * 2U + (side ? 0U : 1U)));
+    HAL_GPIO_WritePin(GPIOE, selected, GPIO_PIN_SET);
+}
 
 struct PulseContext {
     uint32_t af1 = 0;
@@ -119,11 +139,14 @@ void allOff(bool reset_override) {
     PWM_SetThreePhaseDuty(50.0f, 50.0f, 50.0f);
     PWM_DisableFocMode();
     GateDriver_DisableOutputs();
+    restorePhasePins();
     if (reset_override) Inverter::C2Diagnostics::s_override_mode = 0;
 }
 
 bool preparePulse(uint32_t enabled_mask, const float duties[3], PulseContext& context) {
     stopNormalControl();
+    GateDriver_DisableOutputs();
+    restorePhasePins();
     const uint8_t mode = Inverter::C2Diagnostics::overrideMode();
     if (mode == 0 &&
         (FaultManager::instance().isSeverityActive(FaultSeverity::Critical) ||
@@ -261,6 +284,25 @@ bool runSingle(uint8_t phase, uint8_t side, float selected_duty, uint32_t durati
     return runPulse(label, PHASE_MASKS[phase], duties, selected_duty, duration_ms);
 }
 
+bool runHold(uint8_t phase, uint8_t side) {
+    if (Inverter::C2Diagnostics::overrideMode() >= 2) {
+        Telemetry::printf("[C2] hold refused in override 2; use c2override 0 or 1");
+        return false;
+    }
+    float duties[3] = {50.0f, 50.0f, 50.0f};
+    duties[phase] = side ? 100.0f : 0.0f;
+    PulseContext context;
+    if (!preparePulse(PHASE_MASKS[phase], duties, context)) return false;
+    PWM_Stop();
+    CLEAR_BIT(TIM1->CCER, ALL_PHASE_MASK);
+    driveStaticPhasePins(phase, side);
+    Telemetry::printf("[C2] HOLD %c.%c ON continuously until c2off; ready=%s fault=%s",
+                      PHASE_NAMES[phase], side ? 'H' : 'L',
+                      GateDriver_IsReady() ? "Y" : "N",
+                      GateDriver_IsFault() ? "Y" : "N");
+    return true;
+}
+
 bool runPair(uint8_t high_phase, uint8_t low_phase, float selected_duty, uint32_t duration_ms) {
     if (high_phase == low_phase) {
         Telemetry::printf("[C2] pair requires different high and low phases");
@@ -347,6 +389,7 @@ void printGuide() {
     Telemetry::printf("[C2] RECOVER: c2off; fault clear all; wait for ARMED; fault clear all again");
     Telemetry::printf("[C2] BENCH HOLD: c2override 2; fault clear all. DC source and IGBT gate connectors disconnected");
     Telemetry::printf("[C2] PULSE: phase 0=U 1=V 2=W, side 0=L 1=H; c2fire 0 1 5 10 = U high 5%% for 10 ms");
+    Telemetry::printf("[C2] HOLD: c2hold 1 1 drives V high by direct GPIO until c2off; coprocessor USB PINS reads logic pins");
     Telemetry::printf("[C2] RESET: active-low and asserted after every pulse; gaterst 0 holds released, gaterst 1 asserts");
     Telemetry::printf("[C2] DESAT: IGBT connectors removed. Open C-E should fault; shorted C-E should not");
     Telemetry::printf("[C2] SCAN: c2scan 100 20 gives six 20 ms bursts; record ready and fault, scope actual gate/DESAT");
@@ -364,7 +407,7 @@ public:
 
     void execute(const ArgValue*, CommandContext&) override {
         Telemetry::printf("[C2] c2guide | c2selftest | c2cantest | c2sense | c2max [reinit] | c2freq [hz] | c2override <0|1|2> | c2off");
-        Telemetry::printf("[C2] c2fire <phase0-2> <side0=L/1=H> <on_pct> [ms]");
+        Telemetry::printf("[C2] c2fire <phase0-2> <side0=L/1=H> <on_pct> [ms] | c2hold <phase> <side>");
         Telemetry::printf("[C2] c2scan [on_pct] [ms] | c2pair <high> <low> <on_pct> [ms] | c2pairscan [on_pct] [ms]");
         Telemetry::printf("[C2] override 0=guarded 1=ignore latched faults+RDY 2=also suppress software/BKIN shutdown during pulses");
         printSense();
@@ -456,6 +499,17 @@ public:
     }
 };
 
+class C2HoldCommand : public CommandInterface {
+public:
+    C2HoldCommand()
+      : CommandInterface("c2hold", "Hold one switch on until c2off: phase 0-2, side 0=L/1=H; guarded modes only",
+            {ArgSpec{"phase", "", 0.0f, 2.0f, 0.0f, true, ArgSpec::INT},
+             ArgSpec{"side", "", 0.0f, 1.0f, 0.0f, true, ArgSpec::INT}}) {}
+    void execute(const ArgValue* args, CommandContext&) override {
+        runHold(static_cast<uint8_t>(args[0].f_val), static_cast<uint8_t>(args[1].f_val));
+    }
+};
+
 class C2ScanCommand : public CommandInterface {
 public:
     C2ScanCommand()
@@ -514,6 +568,7 @@ C2OffCommand s_c2_off;
 C2OverrideCommand s_c2_override;
 C2FrequencyCommand s_c2_frequency;
 C2FireCommand s_c2_fire;
+C2HoldCommand s_c2_hold;
 C2ScanCommand s_c2_scan;
 C2PairCommand s_c2_pair;
 C2PairScanCommand s_c2_pair_scan;
@@ -530,6 +585,7 @@ void registerC2DiagnosticsCommands(CommandManager& mgr) {
     mgr.registerCommand(&s_c2_override);
     mgr.registerCommand(&s_c2_frequency);
     mgr.registerCommand(&s_c2_fire);
+    mgr.registerCommand(&s_c2_hold);
     mgr.registerCommand(&s_c2_scan);
     mgr.registerCommand(&s_c2_pair);
     mgr.registerCommand(&s_c2_pair_scan);

@@ -4,14 +4,28 @@
 
 #include <stdint.h>
 #include "InverterCodegen/RteQuantity.h"
+#include "bridges_generated.h"
 
 namespace app {
 
 struct AppLoopState {
-    struct NoopAppState {
+    struct LogIuState {
+        const char* Key;
     };
 
-    NoopAppState noop_app;
+    LogIuState LogIu;
+
+    struct LogIvState {
+        const char* Key;
+    };
+
+    LogIvState LogIv;
+
+    struct LogIwState {
+        const char* Key;
+    };
+
+    LogIwState LogIw;
 
 };
 

@@ -6,58 +6,31 @@
 
 namespace app {
 
-struct BridgeIAAppBridgeType {
+struct BridgeBIuType {
     rte::Dimensionless data;
 
     void store(const rte::Dimensionless& value);
     rte::Dimensionless load() const;
 };
 
-extern BridgeIAAppBridgeType BridgeIAAppBridge;
+extern BridgeBIuType BridgeBIu;
 
-struct BridgeIBAppBridgeType {
+struct BridgeBIvType {
     rte::Dimensionless data;
 
     void store(const rte::Dimensionless& value);
     rte::Dimensionless load() const;
 };
 
-extern BridgeIBAppBridgeType BridgeIBAppBridge;
+extern BridgeBIvType BridgeBIv;
 
-struct BridgeICAppBridgeType {
+struct BridgeBIwType {
     rte::Dimensionless data;
 
     void store(const rte::Dimensionless& value);
     rte::Dimensionless load() const;
 };
 
-extern BridgeICAppBridgeType BridgeICAppBridge;
-
-struct BridgeSampleEncoderSignBridgeType {
-    rte::Dimensionless data;
-
-    void store(const rte::Dimensionless& value);
-    rte::Dimensionless load() const;
-};
-
-extern BridgeSampleEncoderSignBridgeType BridgeSampleEncoderSignBridge;
-
-struct BridgeSampleOffsetDegBridgeType {
-    rte::Dimensionless data;
-
-    void store(const rte::Dimensionless& value);
-    rte::Dimensionless load() const;
-};
-
-extern BridgeSampleOffsetDegBridgeType BridgeSampleOffsetDegBridge;
-
-struct BridgeSamplePolesBridgeType {
-    rte::Dimensionless data;
-
-    void store(const rte::Dimensionless& value);
-    rte::Dimensionless load() const;
-};
-
-extern BridgeSamplePolesBridgeType BridgeSamplePolesBridge;
+extern BridgeBIwType BridgeBIw;
 
 } // namespace app

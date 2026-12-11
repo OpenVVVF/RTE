@@ -99,6 +99,30 @@ void testCoreAndAnalog() {
                       static_cast<double>(current.lastOffsetV()));
 }
 
+void testIgbtTemperatures() {
+    auto& sensors = Inverter::appSensors();
+    for (uint8_t ch = 0U; ch < Inverter::ApplicationSensors::BOARD_CHANNELS; ++ch) {
+        bool enabled = false;
+        bool out_of_range = false;
+        uint8_t type = 0U;
+        float volts = NAN;
+        float ohms = NAN;
+        float temp_c = NAN;
+        sensors.channelStatus(ch, enabled, type, volts, ohms, temp_c, out_of_range);
+        const bool ok = enabled && !out_of_range && std::isfinite(volts) &&
+                        volts > 0.02f && volts < 3.25f && std::isfinite(temp_c) &&
+                        temp_c >= -40.0f && temp_c <= 180.0f;
+        Telemetry::printf("[C2TEST] IGBT temp %u enabled=%u type=%s volts=%.3f ohms=%.1f temp=%.2f C range_fault=%u",
+                          ch + 1U, enabled ? 1U : 0U,
+                          Inverter::ApplicationSensors::typeName(type),
+                          static_cast<double>(volts), static_cast<double>(ohms),
+                          static_cast<double>(temp_c), out_of_range ? 1U : 0U);
+        char label[32];
+        std::snprintf(label, sizeof(label), "IGBT_TEMP.%u", ch + 1U);
+        result(label, ok);
+    }
+}
+
 void testMax22530() {
     auto& adc = Inverter::dcLinkVoltageSensor().adc();
     uint16_t product = 0U;
@@ -362,6 +386,7 @@ void runSelfTest(bool can_only) {
     Telemetry::printf("[C2TEST] START %s", can_only ? "CAN" : "ALL");
     if (!can_only) {
         testCoreAndAnalog();
+        testIgbtTemperatures();
         testMax22530();
         testI2c();
         testFram();

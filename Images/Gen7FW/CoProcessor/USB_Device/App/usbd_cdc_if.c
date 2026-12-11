@@ -40,7 +40,7 @@ static char safety_active_frame[SAFETY_FAULT_WIRE_LENGTH];
 static volatile uint8_t safety_pending_valid;
 static volatile uint8_t safety_active;
 static uint8_t tx_at_line_boundary = 1u;
-enum { ACTION_NONE, ACTION_BOOTLOADER, ACTION_APP, ACTION_RESET, ACTION_STATUS, ACTION_CANTEST, ACTION_CANSTATUS };
+enum { ACTION_NONE, ACTION_BOOTLOADER, ACTION_APP, ACTION_RESET, ACTION_STATUS, ACTION_CANTEST, ACTION_CANSTATUS, ACTION_PINS };
 
 static int8_t cdc_init(uint8_t), cdc_deinit(uint8_t);
 static int8_t cdc_control(uint8_t, uint8_t, uint8_t *, uint16_t);
@@ -78,7 +78,7 @@ static int8_t cdc_receive(uint8_t p,uint8_t*b,uint32_t*n){
   uart_tx_dropped+=*n-count;
   uart_tx_start();bridge_out_arm_if_ready();return USBD_OK;
  }
- else for(uint32_t i=0;i<*n;i++){uint8_t c=b[i];if(c=='\r'||c=='\n'){if(command_length){command[command_length]=0;if(!strcmp((char*)command,"BOOTLOADER"))requested_action=ACTION_BOOTLOADER;else if(!strcmp((char*)command,"APP"))requested_action=ACTION_APP;else if(!strcmp((char*)command,"RESET"))requested_action=ACTION_RESET;else if(!strcmp((char*)command,"STATUS"))requested_action=ACTION_STATUS;else if(!strcmp((char*)command,"CANTEST"))requested_action=ACTION_CANTEST;else if(!strcmp((char*)command,"CANSTATUS"))requested_action=ACTION_CANSTATUS;else send_control("ERROR UNKNOWN COMMAND\r\n");command_length=0;}}else if(command_length<sizeof(command)-1U)command[command_length++]=c;else command_length=0;}
+ else for(uint32_t i=0;i<*n;i++){uint8_t c=b[i];if(c=='\r'||c=='\n'){if(command_length){command[command_length]=0;if(!strcmp((char*)command,"BOOTLOADER"))requested_action=ACTION_BOOTLOADER;else if(!strcmp((char*)command,"APP"))requested_action=ACTION_APP;else if(!strcmp((char*)command,"RESET"))requested_action=ACTION_RESET;else if(!strcmp((char*)command,"STATUS"))requested_action=ACTION_STATUS;else if(!strcmp((char*)command,"CANTEST"))requested_action=ACTION_CANTEST;else if(!strcmp((char*)command,"CANSTATUS"))requested_action=ACTION_CANSTATUS;else if(!strcmp((char*)command,"PINS"))requested_action=ACTION_PINS;else send_control("ERROR UNKNOWN COMMAND\r\n");command_length=0;}}else if(command_length<sizeof(command)-1U)command[command_length++]=c;else command_length=0;}
  USBD_CDC_SetRxBuffer(&hUsbDeviceFS,p,UserRxBufferFS[p]);USBD_CDC_ReceivePacket(&hUsbDeviceFS,p);return USBD_OK;}
 static int8_t cdc_tx_complete(uint8_t p,uint8_t*b,uint32_t*n,uint8_t e){(void)b;(void)n;(void)e;usb_tx_busy[p]=0;return USBD_OK;}
 uint8_t CDC_Transmit_FS(uint8_t p,uint8_t*b,uint16_t n){
@@ -360,6 +360,38 @@ void CDC_Bridge_Process(void){
   }else if(action==ACTION_CANTEST){
    C2CanDiagnostics_Request();
    send_control("CANTEST OK\r\n");
+  }else if(action==ACTION_PINS){
+   char pins_response[512];
+   snprintf(pins_response,sizeof(pins_response),
+    "PINS U_H=%u U_L=%u V_H=%u V_L=%u W_H=%u W_L=%u "
+    "RDY=%u FLT=%u PWR1_FB=%u PWR2_FB=%u GATE_RST=%u PWR2_EN=%u "
+    "BOOTSEL=%u MAIN_RESET=%u SYNC=%u TIMER_SYNC=%u DC_OCP=%u PH_OCP=%u "
+    "DIN1=%u DIN2=%u DIN3=%u DIN4=%u IDR_A=%04lX IDR_B=%04lX IDR_C=%04lX IDR_D=%04lX\r\n",
+    HAL_GPIO_ReadPin(PH_U_HIGH_GPIO_Port,PH_U_HIGH_Pin),
+    HAL_GPIO_ReadPin(PH_U_LOW_GPIO_Port,PH_U_LOW_Pin),
+    HAL_GPIO_ReadPin(PH_V_HIGH_GPIO_Port,PH_V_HIGH_Pin),
+    HAL_GPIO_ReadPin(PH_V_LOW_GPIO_Port,PH_V_LOW_Pin),
+    HAL_GPIO_ReadPin(PH_W_HIGH_GPIO_Port,PH_W_HIGH_Pin),
+    HAL_GPIO_ReadPin(PH_W_LOW_GPIO_Port,PH_W_LOW_Pin),
+    HAL_GPIO_ReadPin(GATE_DRIVE_READY_GPIO_Port,GATE_DRIVE_READY_Pin),
+    HAL_GPIO_ReadPin(GATE_DRIVER_FAULT_IN_GPIO_Port,GATE_DRIVER_FAULT_IN_Pin),
+    HAL_GPIO_ReadPin(GATE_DRIVE_PWR1_FEEDBACK_GPIO_Port,GATE_DRIVE_PWR1_FEEDBACK_Pin),
+    HAL_GPIO_ReadPin(GATE_DRIVE_PWR2_FEEDBACK_GPIO_Port,GATE_DRIVE_PWR2_FEEDBACK_Pin),
+    HAL_GPIO_ReadPin(GATE_DRIVER_RESET_GPIO_Port,GATE_DRIVER_RESET_Pin),
+    HAL_GPIO_ReadPin(GATE_DRIVE_PWR_ENABLE_GPIO_Port,GATE_DRIVE_PWR_ENABLE_Pin),
+    HAL_GPIO_ReadPin(BOOTSEL_MAIN_MCU_GPIO_Port,BOOTSEL_MAIN_MCU_Pin),
+    HAL_GPIO_ReadPin(RESET_MAIN_MCU_GPIO_Port,RESET_MAIN_MCU_Pin),
+    HAL_GPIO_ReadPin(INTERMCU_SYNC_LINE_GPIO_Port,INTERMCU_SYNC_LINE_Pin),
+    HAL_GPIO_ReadPin(TIMER_SYNC_FROM_MASTER_GPIO_Port,TIMER_SYNC_FROM_MASTER_Pin),
+    HAL_GPIO_ReadPin(DC_LINK_CURRENT_COMPARITOR_FB_GPIO_Port,DC_LINK_CURRENT_COMPARITOR_FB_Pin),
+    HAL_GPIO_ReadPin(PHASE_CURRENT_COMPARATOR_FB_GPIO_Port,PHASE_CURRENT_COMPARATOR_FB_Pin),
+    HAL_GPIO_ReadPin(USER_DIN_1_GPIO_Port,USER_DIN_1_Pin),
+    HAL_GPIO_ReadPin(USER_DIN_2_GPIO_Port,USER_DIN_2_Pin),
+    HAL_GPIO_ReadPin(USER_DIN_3_GPIO_Port,USER_DIN_3_Pin),
+    HAL_GPIO_ReadPin(USER_DIN_4_GPIO_Port,USER_DIN_4_Pin),
+    (unsigned long)(GPIOA->IDR&0xFFFFU),(unsigned long)(GPIOB->IDR&0xFFFFU),
+    (unsigned long)(GPIOC->IDR&0xFFFFU),(unsigned long)(GPIOD->IDR&0xFFFFU));
+   send_control(pins_response);
   }else if(action==ACTION_CANSTATUS){
    C2CanDiagnosticsStatus can_status;
    C2CanDiagnostics_GetStatus(&can_status);

@@ -7,26 +7,65 @@
 namespace app {
 
 void AdcIsrInit(AdcIsrState& state) {
-    // Init node: noop_adc
+    // Init node: PhaseCurrents1
     {
+        state.PhaseCurrents1.InvertPolarity = 0.0f;
+        state.PhaseCurrents1.PrevBurstUs = 0.0f;
+        state.PhaseCurrents1.PrevIuA = 0.0f;
+        state.PhaseCurrents1.PrevIvA = 0.0f;
     }
 }
 
 void AdcIsrStep(AdcIsrState& state) {
-    // Step node: noop_adc (rte.noop)
+    // Step node: PhaseCurrents1 (Sensors.PhaseCurrents)
     {
+        rte::Current& I_A = state.PhaseCurrents1.I_A;
+        rte::Current& I_B = state.PhaseCurrents1.I_B;
+        rte::Current& I_C = state.PhaseCurrents1.I_C;
+        rte::Dimensionless& Diudt = state.PhaseCurrents1.Diudt;
+        rte::Dimensionless& Divdt = state.PhaseCurrents1.Divdt;
+        rte::Dimensionless& BurstTimeUs = state.PhaseCurrents1.BurstTimeUs;
+        rte::Boolean& InvertPolarity = state.PhaseCurrents1.InvertPolarity;
+        rte::Dimensionless& PrevBurstUs = state.PhaseCurrents1.PrevBurstUs;
+        rte::Dimensionless& PrevIuA = state.PhaseCurrents1.PrevIuA;
+        rte::Dimensionless& PrevIvA = state.PhaseCurrents1.PrevIvA;
+        float iu_f = 0.0f;
+float iv_f = 0.0f;
+float iw_f = 0.0f;
+if (platform_get_phase_currents(&iu_f, &iv_f, &iw_f)) {
+    /* Keep raw sensor polarity available for general telemetry, while FOC
+     * graphs enable inversion for this hardware's current-sensor wiring. */
+    const float polarity = InvertPolarity ? -1.0f : 1.0f;
+    I_A = rte::Amperes(polarity * iu_f);
+    I_B = rte::Amperes(polarity * iv_f);
+    I_C = rte::Amperes(polarity * iw_f);
+}
+
+        BridgeBIu.store(I_A.in(au::amperes));
+        BridgeBIv.store(I_B.in(au::amperes));
+        BridgeBIw.store(I_C.in(au::amperes));
     }
 }
 
 void AdcIsrStart(AdcIsrState& state) {
-    // Reset node: noop_adc
+    // Reset node: PhaseCurrents1
     {
+        state.PhaseCurrents1.InvertPolarity = 0.0f;
+        state.PhaseCurrents1.PrevBurstUs = 0.0f;
+        state.PhaseCurrents1.PrevIuA = 0.0f;
+        state.PhaseCurrents1.PrevIvA = 0.0f;
     }
 }
 
 void AdcIsrStop(AdcIsrState& state) {
-    // Zero node: noop_adc
+    // Zero node: PhaseCurrents1
     {
+        state.PhaseCurrents1.I_A = rte::Current();
+        state.PhaseCurrents1.I_B = rte::Current();
+        state.PhaseCurrents1.I_C = rte::Current();
+        state.PhaseCurrents1.Diudt = rte::Dimensionless();
+        state.PhaseCurrents1.Divdt = rte::Dimensionless();
+        state.PhaseCurrents1.BurstTimeUs = rte::Dimensionless();
     }
 }
 

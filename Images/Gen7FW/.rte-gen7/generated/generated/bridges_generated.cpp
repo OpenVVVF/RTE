@@ -5,13 +5,13 @@
 
 namespace app {
 
-void BridgeIAAppBridgeType::store(const rte::Dimensionless& value) {
+void BridgeBIuType::store(const rte::Dimensionless& value) {
     platform_critical_enter();
     data = value;
     platform_critical_exit();
 }
 
-rte::Dimensionless BridgeIAAppBridgeType::load() const {
+rte::Dimensionless BridgeBIuType::load() const {
     rte::Dimensionless result;
     platform_critical_enter();
     result = data;
@@ -19,15 +19,15 @@ rte::Dimensionless BridgeIAAppBridgeType::load() const {
     return result;
 }
 
-BridgeIAAppBridgeType BridgeIAAppBridge;
+BridgeBIuType BridgeBIu;
 
-void BridgeIBAppBridgeType::store(const rte::Dimensionless& value) {
+void BridgeBIvType::store(const rte::Dimensionless& value) {
     platform_critical_enter();
     data = value;
     platform_critical_exit();
 }
 
-rte::Dimensionless BridgeIBAppBridgeType::load() const {
+rte::Dimensionless BridgeBIvType::load() const {
     rte::Dimensionless result;
     platform_critical_enter();
     result = data;
@@ -35,15 +35,15 @@ rte::Dimensionless BridgeIBAppBridgeType::load() const {
     return result;
 }
 
-BridgeIBAppBridgeType BridgeIBAppBridge;
+BridgeBIvType BridgeBIv;
 
-void BridgeICAppBridgeType::store(const rte::Dimensionless& value) {
+void BridgeBIwType::store(const rte::Dimensionless& value) {
     platform_critical_enter();
     data = value;
     platform_critical_exit();
 }
 
-rte::Dimensionless BridgeICAppBridgeType::load() const {
+rte::Dimensionless BridgeBIwType::load() const {
     rte::Dimensionless result;
     platform_critical_enter();
     result = data;
@@ -51,54 +51,6 @@ rte::Dimensionless BridgeICAppBridgeType::load() const {
     return result;
 }
 
-BridgeICAppBridgeType BridgeICAppBridge;
-
-void BridgeSampleEncoderSignBridgeType::store(const rte::Dimensionless& value) {
-    platform_critical_enter();
-    data = value;
-    platform_critical_exit();
-}
-
-rte::Dimensionless BridgeSampleEncoderSignBridgeType::load() const {
-    rte::Dimensionless result;
-    platform_critical_enter();
-    result = data;
-    platform_critical_exit();
-    return result;
-}
-
-BridgeSampleEncoderSignBridgeType BridgeSampleEncoderSignBridge;
-
-void BridgeSampleOffsetDegBridgeType::store(const rte::Dimensionless& value) {
-    platform_critical_enter();
-    data = value;
-    platform_critical_exit();
-}
-
-rte::Dimensionless BridgeSampleOffsetDegBridgeType::load() const {
-    rte::Dimensionless result;
-    platform_critical_enter();
-    result = data;
-    platform_critical_exit();
-    return result;
-}
-
-BridgeSampleOffsetDegBridgeType BridgeSampleOffsetDegBridge;
-
-void BridgeSamplePolesBridgeType::store(const rte::Dimensionless& value) {
-    platform_critical_enter();
-    data = value;
-    platform_critical_exit();
-}
-
-rte::Dimensionless BridgeSamplePolesBridgeType::load() const {
-    rte::Dimensionless result;
-    platform_critical_enter();
-    result = data;
-    platform_critical_exit();
-    return result;
-}
-
-BridgeSamplePolesBridgeType BridgeSamplePolesBridge;
+BridgeBIwType BridgeBIw;
 
 } // namespace app

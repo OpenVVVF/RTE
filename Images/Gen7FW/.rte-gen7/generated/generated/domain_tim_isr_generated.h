@@ -4,14 +4,130 @@
 
 #include <stdint.h>
 #include "InverterCodegen/RteQuantity.h"
+#include "bridges_generated.h"
 
 namespace app {
 
 struct TimIsrState {
-    struct NoopTimState {
+    struct TargetHzState {
+        rte::Dimensionless Value;
+        rte::Dimensionless In;
+        rte::Boolean Set;
+        rte::Dimensionless Stored;
     };
 
-    NoopTimState noop_tim;
+    TargetHzState TargetHz;
+
+    struct CfgSlewRateState {
+        rte::Dimensionless Value;
+        rte::Dimensionless Cached;
+        rte::Dimensionless DefaultValue;
+        const char* Key;
+    };
+
+    CfgSlewRateState CfgSlewRate;
+
+    struct CfgVoltsPerHzState {
+        rte::Dimensionless Value;
+        rte::Dimensionless Cached;
+        rte::Dimensionless DefaultValue;
+        const char* Key;
+    };
+
+    CfgVoltsPerHzState CfgVoltsPerHz;
+
+    struct CfgBoostVoltsState {
+        rte::Dimensionless Value;
+        rte::Dimensionless Cached;
+        rte::Dimensionless DefaultValue;
+        const char* Key;
+    };
+
+    CfgBoostVoltsState CfgBoostVolts;
+
+    struct VdcSenseState {
+        rte::Voltage V_Dc;
+    };
+
+    VdcSenseState VdcSense;
+
+    struct FreqSlewState {
+        rte::Dimensionless Out;
+        rte::Dimensionless Dt;
+        rte::Dimensionless Value;
+    };
+
+    FreqSlewState FreqSlew;
+
+    struct LogVdcState {
+        const char* Key;
+    };
+
+    LogVdcState LogVdc;
+
+    struct AngleGenState {
+        rte::Dimensionless Theta;
+        rte::Dimensionless Angle;
+        rte::Dimensionless Dt;
+    };
+
+    AngleGenState AngleGen;
+
+    struct LogFreqState {
+        const char* Key;
+    };
+
+    LogFreqState LogFreq;
+
+    struct VHzGenState {
+        rte::Voltage V_Alpha;
+        rte::Voltage V_Beta;
+    };
+
+    VHzGenState VHzGen;
+
+    struct LogAngleState {
+        const char* Key;
+    };
+
+    LogAngleState LogAngle;
+
+    struct SvpwmState {
+        rte::Dimensionless Duty_A;
+        rte::Dimensionless Duty_B;
+        rte::Dimensionless Duty_C;
+    };
+
+    SvpwmState Svpwm;
+
+    struct LogVmagState {
+        const char* Key;
+    };
+
+    LogVmagState LogVmag;
+
+    struct PwmOutState {
+    };
+
+    PwmOutState PwmOut;
+
+    struct DuState {
+        const char* Key;
+    };
+
+    DuState du;
+
+    struct DvState {
+        const char* Key;
+    };
+
+    DvState dv;
+
+    struct DwState {
+        const char* Key;
+    };
+
+    DwState dw;
 
 };
 

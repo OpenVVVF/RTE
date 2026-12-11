@@ -7,39 +7,479 @@
 namespace app {
 
 void TimIsrInit(TimIsrState& state) {
-    // Init node: noop_tim
+    // Init node: TargetHz
     {
+        state.TargetHz.In = 0.0f;
+        state.TargetHz.Set = 0.0f;
+        state.TargetHz.Stored = 0.0f;
+    }
+    // Init node: CfgSlewRate
+    {
+        state.CfgSlewRate.Cached = 0.0f;
+        state.CfgSlewRate.DefaultValue = 20.0f;
+        state.CfgSlewRate.Key = "Induction.SlewRateHzPs";
+        rte::Dimensionless& Cached = state.CfgSlewRate.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgSlewRate.DefaultValue;
+        const char*& Key = state.CfgSlewRate.Key;
+        Cached = platform_config_load(Key, DefaultValue);
+
+    }
+    // Init node: CfgVoltsPerHz
+    {
+        state.CfgVoltsPerHz.Cached = 0.0f;
+        state.CfgVoltsPerHz.DefaultValue = 1.6f;
+        state.CfgVoltsPerHz.Key = "Induction.VoltsPerHz";
+        rte::Dimensionless& Cached = state.CfgVoltsPerHz.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgVoltsPerHz.DefaultValue;
+        const char*& Key = state.CfgVoltsPerHz.Key;
+        Cached = platform_config_load(Key, DefaultValue);
+
+    }
+    // Init node: CfgBoostVolts
+    {
+        state.CfgBoostVolts.Cached = 0.0f;
+        state.CfgBoostVolts.DefaultValue = 0.0f;
+        state.CfgBoostVolts.Key = "Induction.BoostVolts";
+        rte::Dimensionless& Cached = state.CfgBoostVolts.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgBoostVolts.DefaultValue;
+        const char*& Key = state.CfgBoostVolts.Key;
+        Cached = platform_config_load(Key, DefaultValue);
+
+    }
+    // Init node: VdcSense
+    {
+    }
+    // Init node: FreqSlew
+    {
+        state.FreqSlew.Dt = 0.0002f;
+        state.FreqSlew.Value = 0.0f;
+    }
+    // Init node: LogVdc
+    {
+        state.LogVdc.Key = "ind_vdc";
+    }
+    // Init node: AngleGen
+    {
+        state.AngleGen.Angle = 0.0f;
+        state.AngleGen.Dt = 0.0002f;
+    }
+    // Init node: LogFreq
+    {
+        state.LogFreq.Key = "ind_hz";
+    }
+    // Init node: VHzGen
+    {
+    }
+    // Init node: LogAngle
+    {
+        state.LogAngle.Key = "ind_theta";
+    }
+    // Init node: Svpwm
+    {
+    }
+    // Init node: LogVmag
+    {
+        state.LogVmag.Key = "ind_vmag";
+    }
+    // Init node: PwmOut
+    {
+    }
+    // Init node: du
+    {
+        state.du.Key = "du";
+    }
+    // Init node: dv
+    {
+        state.dv.Key = "dv";
+    }
+    // Init node: dw
+    {
+        state.dw.Key = "dw";
     }
 }
 
 void TimIsrStep(TimIsrState& state) {
-    // Step node: noop_tim (rte.noop)
+    // Step node: TargetHz (Values.Var)
     {
+        const rte::Dimensionless& In = state.TargetHz.In;
+        const rte::Boolean& Set = state.TargetHz.Set;
+        rte::Dimensionless& Value = state.TargetHz.Value;
+        rte::Dimensionless& Stored = state.TargetHz.Stored;
+        if (Set) Stored = In;
+Value = Stored;
+
+    }
+    // Step node: CfgSlewRate (Values.Config)
+    {
+        rte::Dimensionless& Value = state.CfgSlewRate.Value;
+        rte::Dimensionless& Cached = state.CfgSlewRate.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgSlewRate.DefaultValue;
+        const char*& Key = state.CfgSlewRate.Key;
+        Value = Cached;
+
+    }
+    // Step node: CfgVoltsPerHz (Values.Config)
+    {
+        rte::Dimensionless& Value = state.CfgVoltsPerHz.Value;
+        rte::Dimensionless& Cached = state.CfgVoltsPerHz.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgVoltsPerHz.DefaultValue;
+        const char*& Key = state.CfgVoltsPerHz.Key;
+        Value = Cached;
+
+    }
+    // Step node: CfgBoostVolts (Values.Config)
+    {
+        rte::Dimensionless& Value = state.CfgBoostVolts.Value;
+        rte::Dimensionless& Cached = state.CfgBoostVolts.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgBoostVolts.DefaultValue;
+        const char*& Key = state.CfgBoostVolts.Key;
+        Value = Cached;
+
+    }
+    // Step node: VdcSense (Sensors.DcLinkVoltage)
+    {
+        rte::Voltage& V_Dc = state.VdcSense.V_Dc;
+        V_Dc = rte::Volts(platform_get_dc_link_voltage());
+
+    }
+    // Step node: FreqSlew (Control.Slew)
+    {
+        const rte::Dimensionless In = state.TargetHz.Value;
+        const rte::Dimensionless Rate = state.CfgSlewRate.Value;
+        rte::Dimensionless& Out = state.FreqSlew.Out;
+        rte::Dimensionless& Dt = state.FreqSlew.Dt;
+        rte::Dimensionless& Value = state.FreqSlew.Value;
+        /* Rate-limited reference follower: Out tracks In at max Rate units/sec.
+ * On control start Value resets to the graph default, so references ramp
+ * smoothly from zero instead of stepping. */
+const float target = In;
+const float step = Rate * Dt;
+float v = Value;
+if (target > v + step) {
+    v += step;
+} else if (target < v - step) {
+    v -= step;
+} else {
+    v = target;
+}
+Value = v;
+Out = Value;
+
+    }
+    // Step node: LogVdc (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.VdcSense.V_Dc.in(au::volts);
+        const char*& Key = state.LogVdc.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: AngleGen (induction.AngleIntegrator)
+    {
+        const rte::Dimensionless Hz = state.FreqSlew.Out;
+        rte::Dimensionless& Theta = state.AngleGen.Theta;
+        rte::Dimensionless& Angle = state.AngleGen.Angle;
+        rte::Dimensionless& Dt = state.AngleGen.Dt;
+        Angle += Hz * 6.28318530718f * Dt;
+while (Angle >= 6.28318530718f) Angle -= 6.28318530718f;
+while (Angle < 0.0f) Angle += 6.28318530718f;
+Theta = Angle;
+
+    }
+    // Step node: LogFreq (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.FreqSlew.Out;
+        const char*& Key = state.LogFreq.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: VHzGen (induction.VHzToAlphaBeta)
+    {
+        const rte::Dimensionless Hz = state.FreqSlew.Out;
+        const rte::Dimensionless Theta = state.AngleGen.Theta;
+        const rte::Dimensionless VoltsPerHz = state.CfgVoltsPerHz.Value;
+        const rte::Dimensionless BoostVolts = state.CfgBoostVolts.Value;
+        rte::Voltage& V_Alpha = state.VHzGen.V_Alpha;
+        rte::Voltage& V_Beta = state.VHzGen.V_Beta;
+        float vmag = fabsf(Hz) * VoltsPerHz + BoostVolts;
+if (vmag < 0.0f) vmag = 0.0f;
+V_Alpha = rte::Volts(vmag * cosf(Theta));
+V_Beta  = rte::Volts(vmag * sinf(Theta));
+
+    }
+    // Step node: LogAngle (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.AngleGen.Theta;
+        const char*& Key = state.LogAngle.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: Svpwm (Transforms.Svpwm)
+    {
+        const rte::Voltage V_Alpha = state.VHzGen.V_Alpha;
+        const rte::Voltage V_Beta = state.VHzGen.V_Beta;
+        const rte::Voltage V_Dc = state.VdcSense.V_Dc;
+        rte::Dimensionless& Duty_A = state.Svpwm.Duty_A;
+        rte::Dimensionless& Duty_B = state.Svpwm.Duty_B;
+        rte::Dimensionless& Duty_C = state.Svpwm.Duty_C;
+        /* Clamp the alpha/beta voltage vector to the six-step boundary.
+ * The maximum line-to-neutral voltage magnitude for linear modulation is
+ * Vdc / sqrt(3); overmodulation is allowed up to 2*Vdc/3. */
+const float sqrt3 = 1.7320508075688772f;
+const float v_max_linear = V_Dc.in(au::volts) * 2.0f / 3.0f;
+float valpha = V_Alpha.in(au::volts);
+float vbeta  = V_Beta.in(au::volts);
+const float v_albe_sq = valpha * valpha + vbeta * vbeta;
+if (v_albe_sq > v_max_linear * v_max_linear && v_albe_sq > 1e-12f) {
+    const float scale = v_max_linear / sqrtf(v_albe_sq);
+    valpha *= scale;
+    vbeta  *= scale;
+}
+
+/* Inverse Clarke: alpha/beta -> A/B/C. */
+const float v_a = valpha / V_Dc.in(au::volts);
+const float v_b = (-0.5f * valpha + 0.86602540378f * vbeta) / V_Dc.in(au::volts);
+const float v_c = (-0.5f * valpha - 0.86602540378f * vbeta) / V_Dc.in(au::volts);
+
+float v_min = v_a;
+if (v_b < v_min) v_min = v_b;
+if (v_c < v_min) v_min = v_c;
+
+float v_max = v_a;
+if (v_b > v_max) v_max = v_b;
+if (v_c > v_max) v_max = v_c;
+
+const float v_offset = 0.5f * (v_min + v_max);
+
+/* Convert to percent duty and clamp.  Linear SVM stays roughly in
+ * [21%, 79%]; clamping to [0,100] only catches numerical edge cases. */
+float duty_a_pct = 50.0f + 50.0f * (v_a - v_offset);
+float duty_b_pct = 50.0f + 50.0f * (v_b - v_offset);
+float duty_c_pct = 50.0f + 50.0f * (v_c - v_offset);
+
+if (duty_a_pct < 0.0f) duty_a_pct = 0.0f; else if (duty_a_pct > 100.0f) duty_a_pct = 100.0f;
+if (duty_b_pct < 0.0f) duty_b_pct = 0.0f; else if (duty_b_pct > 100.0f) duty_b_pct = 100.0f;
+if (duty_c_pct < 0.0f) duty_c_pct = 0.0f; else if (duty_c_pct > 100.0f) duty_c_pct = 100.0f;
+
+Duty_A = duty_a_pct;
+Duty_B = duty_b_pct;
+Duty_C = duty_c_pct;
+
+    }
+    // Step node: LogVmag (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.VHzGen.V_Alpha.in(au::volts);
+        const char*& Key = state.LogVmag.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: PwmOut (Actuators.PwmOut)
+    {
+        const rte::Dimensionless Duty_A = state.Svpwm.Duty_A;
+        const rte::Dimensionless Duty_B = state.Svpwm.Duty_B;
+        const rte::Dimensionless Duty_C = state.Svpwm.Duty_C;
+        platform_pwm_set(Duty_A, Duty_B, Duty_C);
+
+    }
+    // Step node: du (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.Svpwm.Duty_A;
+        const char*& Key = state.du.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: dv (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.Svpwm.Duty_B;
+        const char*& Key = state.dv.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: dw (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.Svpwm.Duty_C;
+        const char*& Key = state.dw.Key;
+        platform_telemetry_log_f32(Key, Value);
+
     }
 }
 
 void TimIsrStart(TimIsrState& state) {
-    // Reset node: noop_tim
+    // Reset node: TargetHz
     {
+        state.TargetHz.In = 0.0f;
+        state.TargetHz.Set = 0.0f;
+        state.TargetHz.Stored = 0.0f;
+    }
+    // Reset node: VdcSense
+    {
+    }
+    // Reset node: FreqSlew
+    {
+        state.FreqSlew.Dt = 0.0002f;
+        state.FreqSlew.Value = 0.0f;
+    }
+    // Reset node: LogVdc
+    {
+        state.LogVdc.Key = "ind_vdc";
+    }
+    // Reset node: AngleGen
+    {
+        state.AngleGen.Angle = 0.0f;
+        state.AngleGen.Dt = 0.0002f;
+    }
+    // Reset node: LogFreq
+    {
+        state.LogFreq.Key = "ind_hz";
+    }
+    // Reset node: VHzGen
+    {
+    }
+    // Reset node: LogAngle
+    {
+        state.LogAngle.Key = "ind_theta";
+    }
+    // Reset node: Svpwm
+    {
+    }
+    // Reset node: LogVmag
+    {
+        state.LogVmag.Key = "ind_vmag";
+    }
+    // Reset node: PwmOut
+    {
+    }
+    // Reset node: du
+    {
+        state.du.Key = "du";
+    }
+    // Reset node: dv
+    {
+        state.dv.Key = "dv";
+    }
+    // Reset node: dw
+    {
+        state.dw.Key = "dw";
     }
 }
 
 void TimIsrStop(TimIsrState& state) {
-    // Zero node: noop_tim
+    // Zero node: TargetHz
+    {
+        state.TargetHz.Value = rte::Dimensionless();
+    }
+    // Zero node: CfgSlewRate
+    {
+        state.CfgSlewRate.Value = rte::Dimensionless();
+    }
+    // Zero node: CfgVoltsPerHz
+    {
+        state.CfgVoltsPerHz.Value = rte::Dimensionless();
+    }
+    // Zero node: CfgBoostVolts
+    {
+        state.CfgBoostVolts.Value = rte::Dimensionless();
+    }
+    // Zero node: VdcSense
+    {
+        state.VdcSense.V_Dc = rte::Voltage();
+    }
+    // Zero node: FreqSlew
+    {
+        state.FreqSlew.Out = rte::Dimensionless();
+    }
+    // Zero node: LogVdc
+    {
+    }
+    // Zero node: AngleGen
+    {
+        state.AngleGen.Theta = rte::Dimensionless();
+    }
+    // Zero node: LogFreq
+    {
+    }
+    // Zero node: VHzGen
+    {
+        state.VHzGen.V_Alpha = rte::Voltage();
+        state.VHzGen.V_Beta = rte::Voltage();
+    }
+    // Zero node: LogAngle
+    {
+    }
+    // Zero node: Svpwm
+    {
+        state.Svpwm.Duty_A = rte::Dimensionless();
+        state.Svpwm.Duty_B = rte::Dimensionless();
+        state.Svpwm.Duty_C = rte::Dimensionless();
+    }
+    // Zero node: LogVmag
+    {
+    }
+    // Zero node: PwmOut
+    {
+    }
+    // Zero node: du
+    {
+    }
+    // Zero node: dv
+    {
+    }
+    // Zero node: dw
     {
     }
 }
 
+static void set_CfgSlewRate_cached(void* state, float value) {
+    TimIsrState* s = static_cast<TimIsrState*>(state);
+    s->CfgSlewRate.Cached = value;
+}
+
+static float get_CfgSlewRate_cached(const void* state) {
+    const TimIsrState* s = static_cast<const TimIsrState*>(state);
+    return s->CfgSlewRate.Cached;
+}
+
+static void set_CfgVoltsPerHz_cached(void* state, float value) {
+    TimIsrState* s = static_cast<TimIsrState*>(state);
+    s->CfgVoltsPerHz.Cached = value;
+}
+
+static float get_CfgVoltsPerHz_cached(const void* state) {
+    const TimIsrState* s = static_cast<const TimIsrState*>(state);
+    return s->CfgVoltsPerHz.Cached;
+}
+
+static void set_CfgBoostVolts_cached(void* state, float value) {
+    TimIsrState* s = static_cast<TimIsrState*>(state);
+    s->CfgBoostVolts.Cached = value;
+}
+
+static float get_CfgBoostVolts_cached(const void* state) {
+    const TimIsrState* s = static_cast<const TimIsrState*>(state);
+    return s->CfgBoostVolts.Cached;
+}
+
 const RteParamDesc g_tim_isr_configs[] = {
-    {0, 0, 0},
+    {"Induction.SlewRateHzPs", set_CfgSlewRate_cached, get_CfgSlewRate_cached},
+    {"Induction.VoltsPerHz", set_CfgVoltsPerHz_cached, get_CfgVoltsPerHz_cached},
+    {"Induction.BoostVolts", set_CfgBoostVolts_cached, get_CfgBoostVolts_cached},
 };
 
-const size_t g_tim_isr_config_count = 0;
+const size_t g_tim_isr_config_count = 3;
+
+static void set_TargetHz_stored(void* state, float value) {
+    TimIsrState* s = static_cast<TimIsrState*>(state);
+    s->TargetHz.Stored = value;
+}
+
+static float get_TargetHz_stored(const void* state) {
+    const TimIsrState* s = static_cast<const TimIsrState*>(state);
+    return s->TargetHz.Stored;
+}
 
 const RteParamDesc g_tim_isr_vars[] = {
-    {0, 0, 0},
+    {"TargetHz", set_TargetHz_stored, get_TargetHz_stored},
 };
 
-const size_t g_tim_isr_var_count = 0;
+const size_t g_tim_isr_var_count = 1;
 
 } // namespace app

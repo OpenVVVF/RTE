@@ -7,25 +7,67 @@
 namespace app {
 
 void AppLoopInit(AppLoopState& state) {
-    // Init node: noop_app
+    // Init node: LogIu
     {
+        state.LogIu.Key = "Iu";
+    }
+    // Init node: LogIv
+    {
+        state.LogIv.Key = "Iv";
+    }
+    // Init node: LogIw
+    {
+        state.LogIw.Key = "Iw";
     }
 }
 
 void AppLoopStep(AppLoopState& state) {
-    // Step node: noop_app (rte.noop)
+    // Step node: LogIu (Debug.TelemetryLog)
     {
+        const rte::Dimensionless Value = BridgeBIu.load();
+        const char*& Key = state.LogIu.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: LogIv (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = BridgeBIv.load();
+        const char*& Key = state.LogIv.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: LogIw (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = BridgeBIw.load();
+        const char*& Key = state.LogIw.Key;
+        platform_telemetry_log_f32(Key, Value);
+
     }
 }
 
 void AppLoopStart(AppLoopState& state) {
-    // Reset node: noop_app
+    // Reset node: LogIu
     {
+        state.LogIu.Key = "Iu";
+    }
+    // Reset node: LogIv
+    {
+        state.LogIv.Key = "Iv";
+    }
+    // Reset node: LogIw
+    {
+        state.LogIw.Key = "Iw";
     }
 }
 
 void AppLoopStop(AppLoopState& state) {
-    // Zero node: noop_app
+    // Zero node: LogIu
+    {
+    }
+    // Zero node: LogIv
+    {
+    }
+    // Zero node: LogIw
     {
     }
 }
