@@ -49,6 +49,9 @@ void platform_pwm_set_voltage_vector(float valpha, float vbeta, float vdc);
 float platform_pwm_set_frequency(float requested_hz);
 float platform_pwm_get_update_frequency(void);
 
+uint8_t platform_she_angles(uint8_t pulses, float modulation, float* angles);
+float platform_she_phase_offset(uint8_t pulses);
+
 /* Physical-voltage modulation and coherent generated-current feedback. */
 void platform_modulate(float alpha_v, float beta_v, float bus_v,
                        float* du, float* dv, float* dw);

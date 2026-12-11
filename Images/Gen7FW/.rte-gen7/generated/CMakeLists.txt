@@ -100,6 +100,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Src/Inverter/Control/VectorPIController.cpp
     Src/Inverter/Control/VoltageVectorSchedule.cpp
     Src/Inverter/Control/CurrentObserver.cpp
+    Src/Inverter/Control/JubileeShe.cpp
     Src/Inverter/Control/MotorParameterEstimator.cpp
     Src/Inverter/Calibration/AutoCalibrationCoordinator.cpp
     Src/Inverter/Calibration/BreakawayCalibrator.cpp

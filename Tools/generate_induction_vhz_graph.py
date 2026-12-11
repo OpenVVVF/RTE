@@ -246,6 +246,8 @@ def make_graph() -> dict:
         "induction.NPulseScheduler",
         "induction.HybridModulator",
         "induction.SyncScheduler",
+        "induction.JubileeScheduler",
+        "induction.JubileeModulator",
     ]
     node_types = make_custom_types()
     for t in standard:
@@ -302,39 +304,33 @@ def make_graph() -> dict:
             },
         },
         {
-            "id": "CfgSyncEnterHz",
+            "id": "CfgTransitionHysteresisHz",
             "type": "Values.Config",
             "domain": "tim_isr",
             "position": {"x": 0, "y": 0},
             "parameters": {
                 "Cached": "0.0",
-                "DefaultValue": "20.0",
-                "Key": "Induction.SyncEnterHz",
-            },
-        },
-        {
-            "id": "CfgSyncExitHz",
-            "type": "Values.Config",
-            "domain": "tim_isr",
-            "position": {"x": 0, "y": 0},
-            "parameters": {
-                "Cached": "0.0",
-                "DefaultValue": "18.0",
-                "Key": "Induction.SyncExitHz",
+                "DefaultValue": "0.5",
+                "Key": "Induction.TransitionHysteresisHz",
             },
         },
         {
             "id": "ModulationScheduler",
-            "type": "induction.SyncScheduler",
+            "type": "induction.JubileeScheduler",
             "domain": "tim_isr",
             "position": {"x": 0, "y": 0},
-            "parameterInputs": ["FloorHz", "EnterHz", "ExitHz"],
+            "parameterInputs": ["FloorHz", "HysteresisHz"],
             "parameters": {
                 "FloorHz": "300.0",
-                "EnterHz": "20.0",
-                "ExitHz": "18.0",
-                "SyncActive": "0.0",
-                "PulseState": "15.0",
+                "HysteresisHz": "0.5",
+                "AsyncTo21Hz": "14.285714",
+                "Sync21To15Hz": "20.0",
+                "Sync15To9Hz": "33.333333",
+                "She9To7Hz": "42.857143",
+                "She7To5Hz": "60.0",
+                "She5ToWide3Hz": "100.0",
+                "Wide3To1Hz": "300.0",
+                "ModeState": "0.0",
                 "PreviousTheta": "0.0",
             },
         },
@@ -400,6 +396,13 @@ def make_graph() -> dict:
             "parameters": {},
         },
         {
+            "id": "JubileeModulator",
+            "type": "induction.JubileeModulator",
+            "domain": "tim_isr",
+            "position": {"x": 0, "y": 0},
+            "parameters": {},
+        },
+        {
             "id": "PwmOut",
             "type": "Actuators.PwmOut",
             "domain": "tim_isr",
@@ -429,11 +432,25 @@ def make_graph() -> dict:
             "parameters": {"Key": "ind_pwm_update_hz"},
         },
         {
-            "id": "LogSync",
+            "id": "LogJubileeMode",
             "type": "Debug.TelemetryLog",
             "domain": "tim_isr",
             "position": {"x": 0, "y": 0},
-            "parameters": {"Key": "ind_sync_active"},
+            "parameters": {"Key": "ind_jubilee_mode"},
+        },
+        {
+            "id": "LogEffectivePulseHz",
+            "type": "Debug.TelemetryLog",
+            "domain": "tim_isr",
+            "position": {"x": 0, "y": 0},
+            "parameters": {"Key": "ind_effective_pulse_hz"},
+        },
+        {
+            "id": "LogModulation",
+            "type": "Debug.TelemetryLog",
+            "domain": "tim_isr",
+            "position": {"x": 0, "y": 0},
+            "parameters": {"Key": "ind_modulation"},
         },
         {
             "id": "LogPulseCount",
@@ -489,18 +506,13 @@ def make_graph() -> dict:
             "to": {"nodeId": "ModulationScheduler", "portName": "FloorHz"},
         },
         {
-            "id": "c_cfg_sync_enter",
-            "from": {"nodeId": "CfgSyncEnterHz", "portName": "Value"},
-            "to": {"nodeId": "ModulationScheduler", "portName": "EnterHz"},
-        },
-        {
-            "id": "c_cfg_sync_exit",
-            "from": {"nodeId": "CfgSyncExitHz", "portName": "Value"},
-            "to": {"nodeId": "ModulationScheduler", "portName": "ExitHz"},
+            "id": "c_cfg_transition_hysteresis",
+            "from": {"nodeId": "CfgTransitionHysteresisHz", "portName": "Value"},
+            "to": {"nodeId": "ModulationScheduler", "portName": "HysteresisHz"},
         },
         {
             "id": "c_scheduler_fsw",
-            "from": {"nodeId": "ModulationScheduler", "portName": "FswHz"},
+            "from": {"nodeId": "ModulationScheduler", "portName": "TimerHz"},
             "to": {"nodeId": "PwmFrequency", "portName": "RequestedHz"},
         },
         # Slew -> Angle + VHz
@@ -530,6 +542,21 @@ def make_graph() -> dict:
             "from": {"nodeId": "AngleGen", "portName": "Theta"},
             "to": {"nodeId": "ModulationScheduler", "portName": "Theta"},
         },
+        {
+            "id": "c_angle_to_jubilee",
+            "from": {"nodeId": "AngleGen", "portName": "Theta"},
+            "to": {"nodeId": "JubileeModulator", "portName": "Theta"},
+        },
+        {
+            "id": "c_pulse_count_to_jubilee",
+            "from": {"nodeId": "ModulationScheduler", "portName": "PulseCount"},
+            "to": {"nodeId": "JubileeModulator", "portName": "PulseCount"},
+        },
+        {
+            "id": "c_use_pattern_to_jubilee",
+            "from": {"nodeId": "ModulationScheduler", "portName": "UsePattern"},
+            "to": {"nodeId": "JubileeModulator", "portName": "UsePattern"},
+        },
         # VHz -> SVPWM
         {
             "id": "c_valpha",
@@ -541,26 +568,56 @@ def make_graph() -> dict:
             "from": {"nodeId": "VHzGen", "portName": "V_Beta"},
             "to": {"nodeId": "Svpwm", "portName": "V_Beta"},
         },
+        {
+            "id": "c_valpha_to_jubilee",
+            "from": {"nodeId": "VHzGen", "portName": "V_Alpha"},
+            "to": {"nodeId": "JubileeModulator", "portName": "V_Alpha"},
+        },
+        {
+            "id": "c_vbeta_to_jubilee",
+            "from": {"nodeId": "VHzGen", "portName": "V_Beta"},
+            "to": {"nodeId": "JubileeModulator", "portName": "V_Beta"},
+        },
         # Vdc -> SVPWM
         {
             "id": "c_vdc",
             "from": {"nodeId": "VdcSense", "portName": "V_Dc"},
             "to": {"nodeId": "Svpwm", "portName": "V_Dc"},
         },
+        {
+            "id": "c_vdc_to_jubilee",
+            "from": {"nodeId": "VdcSense", "portName": "V_Dc"},
+            "to": {"nodeId": "JubileeModulator", "portName": "V_Dc"},
+        },
         # SVPWM -> PWM out
         {
             "id": "c_duty_a",
             "from": {"nodeId": "Svpwm", "portName": "Duty_A"},
-            "to": {"nodeId": "PwmOut", "portName": "Duty_A"},
+            "to": {"nodeId": "JubileeModulator", "portName": "SvpwmA"},
         },
         {
             "id": "c_duty_b",
             "from": {"nodeId": "Svpwm", "portName": "Duty_B"},
-            "to": {"nodeId": "PwmOut", "portName": "Duty_B"},
+            "to": {"nodeId": "JubileeModulator", "portName": "SvpwmB"},
         },
         {
             "id": "c_duty_c",
             "from": {"nodeId": "Svpwm", "portName": "Duty_C"},
+            "to": {"nodeId": "JubileeModulator", "portName": "SvpwmC"},
+        },
+        {
+            "id": "c_jubilee_duty_a",
+            "from": {"nodeId": "JubileeModulator", "portName": "Duty_A"},
+            "to": {"nodeId": "PwmOut", "portName": "Duty_A"},
+        },
+        {
+            "id": "c_jubilee_duty_b",
+            "from": {"nodeId": "JubileeModulator", "portName": "Duty_B"},
+            "to": {"nodeId": "PwmOut", "portName": "Duty_B"},
+        },
+        {
+            "id": "c_jubilee_duty_c",
+            "from": {"nodeId": "JubileeModulator", "portName": "Duty_C"},
             "to": {"nodeId": "PwmOut", "portName": "Duty_C"},
         },
         # Config -> V/Hz params
@@ -591,9 +648,19 @@ def make_graph() -> dict:
             "to": {"nodeId": "LogPwmUpdate", "portName": "Value"},
         },
         {
-            "id": "c_log_sync",
-            "from": {"nodeId": "ModulationScheduler", "portName": "Active"},
-            "to": {"nodeId": "LogSync", "portName": "Value"},
+            "id": "c_log_jubilee_mode",
+            "from": {"nodeId": "ModulationScheduler", "portName": "Mode"},
+            "to": {"nodeId": "LogJubileeMode", "portName": "Value"},
+        },
+        {
+            "id": "c_log_effective_pulse_hz",
+            "from": {"nodeId": "ModulationScheduler", "portName": "EffectiveHz"},
+            "to": {"nodeId": "LogEffectivePulseHz", "portName": "Value"},
+        },
+        {
+            "id": "c_log_modulation",
+            "from": {"nodeId": "JubileeModulator", "portName": "Modulation"},
+            "to": {"nodeId": "LogModulation", "portName": "Value"},
         },
         {
             "id": "c_log_pulse_count",

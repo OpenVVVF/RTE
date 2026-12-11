@@ -45,23 +45,14 @@ struct TimIsrState {
 
     CfgFswHzState CfgFswHz;
 
-    struct CfgSyncEnterHzState {
+    struct CfgTransitionHysteresisHzState {
         rte::Dimensionless Value;
         rte::Dimensionless Cached;
         rte::Dimensionless DefaultValue;
         const char* Key;
     };
 
-    CfgSyncEnterHzState CfgSyncEnterHz;
-
-    struct CfgSyncExitHzState {
-        rte::Dimensionless Value;
-        rte::Dimensionless Cached;
-        rte::Dimensionless DefaultValue;
-        const char* Key;
-    };
-
-    CfgSyncExitHzState CfgSyncExitHz;
+    CfgTransitionHysteresisHzState CfgTransitionHysteresisHz;
 
     struct CfgVoltsPerHzState {
         rte::Dimensionless Value;
@@ -122,12 +113,20 @@ struct TimIsrState {
     VHzGenState VHzGen;
 
     struct ModulationSchedulerState {
-        rte::Dimensionless FswHz;
-        rte::Dimensionless Active;
+        rte::Dimensionless TimerHz;
+        rte::Dimensionless EffectiveHz;
         rte::Dimensionless PulseCount;
+        rte::Boolean UsePattern;
+        rte::Dimensionless Mode;
+        rte::Dimensionless AsyncTo21Hz;
+        rte::Dimensionless ModeState;
         rte::Dimensionless PreviousTheta;
-        rte::Dimensionless PulseState;
-        rte::Dimensionless SyncActive;
+        rte::Dimensionless She5ToWide3Hz;
+        rte::Dimensionless She7To5Hz;
+        rte::Dimensionless She9To7Hz;
+        rte::Dimensionless Sync15To9Hz;
+        rte::Dimensionless Sync21To15Hz;
+        rte::Dimensionless Wide3To1Hz;
     };
 
     ModulationSchedulerState ModulationScheduler;
@@ -159,11 +158,17 @@ struct TimIsrState {
 
     PwmFrequencyState PwmFrequency;
 
-    struct LogSyncState {
+    struct LogJubileeModeState {
         const char* Key;
     };
 
-    LogSyncState LogSync;
+    LogJubileeModeState LogJubileeMode;
+
+    struct LogEffectivePulseHzState {
+        const char* Key;
+    };
+
+    LogEffectivePulseHzState LogEffectivePulseHz;
 
     struct LogPulseCountState {
         const char* Key;
@@ -171,10 +176,38 @@ struct TimIsrState {
 
     LogPulseCountState LogPulseCount;
 
+    struct JubileeModulatorState {
+        rte::Dimensionless Duty_A;
+        rte::Dimensionless Duty_B;
+        rte::Dimensionless Duty_C;
+        rte::Dimensionless Modulation;
+        rte::Dimensionless AngleCount;
+    };
+
+    JubileeModulatorState JubileeModulator;
+
+    struct LogFswState {
+        const char* Key;
+    };
+
+    LogFswState LogFsw;
+
+    struct LogPwmUpdateState {
+        const char* Key;
+    };
+
+    LogPwmUpdateState LogPwmUpdate;
+
     struct PwmOutState {
     };
 
     PwmOutState PwmOut;
+
+    struct LogModulationState {
+        const char* Key;
+    };
+
+    LogModulationState LogModulation;
 
     struct DuState {
         const char* Key;
@@ -193,18 +226,6 @@ struct TimIsrState {
     };
 
     DwState dw;
-
-    struct LogFswState {
-        const char* Key;
-    };
-
-    LogFswState LogFsw;
-
-    struct LogPwmUpdateState {
-        const char* Key;
-    };
-
-    LogPwmUpdateState LogPwmUpdate;
 
 };
 

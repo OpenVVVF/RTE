@@ -1,0 +1,28 @@
+{
+  "id": "induction.JubileeModulator",
+  "displayName": "Provisional Jubilee Hybrid Modulator",
+  "defaultName": "JubileeModulator",
+  "description": "Passes through SVPWM for all asynchronous and synchronous PWM modes and generates six-step duties in 1P mode.",
+  "maxInstances": 0,
+  "isEntryPoint": false,
+  "domain": "",
+  "inputPorts": [
+    {"name": "Theta", "description": "Electrical angle in radians.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "V_Dc", "description": "DC-link voltage.", "direction": "input", "type": {"quantity": "voltage", "frame": "scalar", "dtype": "f32"}},
+    {"name": "V_Alpha", "description": "Requested stationary alpha voltage.", "direction": "input", "type": {"quantity": "voltage", "frame": "scalar", "dtype": "f32"}},
+    {"name": "V_Beta", "description": "Requested stationary beta voltage.", "direction": "input", "type": {"quantity": "voltage", "frame": "scalar", "dtype": "f32"}},
+    {"name": "PulseCount", "description": "Active pattern pulse count.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "UsePattern", "description": "True selects six-step waveform generation.", "direction": "input", "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}},
+    {"name": "SvpwmA", "description": "SVPWM phase-A duty in percent.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "SvpwmB", "description": "SVPWM phase-B duty in percent.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "SvpwmC", "description": "SVPWM phase-C duty in percent.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+  ],
+  "outputPorts": [
+    {"name": "Duty_A", "description": "Selected phase-A duty in percent.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Duty_B", "description": "Selected phase-B duty in percent.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Duty_C", "description": "Selected phase-C duty in percent.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Modulation", "description": "Requested modulation index before per-pattern clamping.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "AngleCount", "description": "Active internal switching-angle count.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+  ],
+  "parameterTypes": {}
+}

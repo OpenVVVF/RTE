@@ -1,0 +1,33 @@
+{
+  "id": "induction.JubileeScheduler",
+  "displayName": "Provisional Jubilee Modulation Scheduler",
+  "defaultName": "JubileeScheduler",
+  "description": "Experimental 300 Hz async, synchronous 21P, 15P, 9P, 7P, 5P, wide 3P, and six-step 1P sequence using configurable provisional transition frequencies.",
+  "maxInstances": 0,
+  "isEntryPoint": false,
+  "domain": "",
+  "inputPorts": [
+    {"name": "Hz", "description": "Electrical fundamental frequency in hertz.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Theta", "description": "Wrapped electrical angle used for cycle-boundary transitions.", "direction": "input", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+  ],
+  "outputPorts": [
+    {"name": "TimerHz", "description": "Requested TIM1 frequency for the active mode.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "EffectiveHz", "description": "Effective gate-pulse rate for the active mode.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "PulseCount", "description": "Active pulse count: 0 in async mode, otherwise 21/15/9/7/5/3/1.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+    {"name": "UsePattern", "description": "True only in six-step 1P mode.", "direction": "output", "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}},
+    {"name": "Mode", "description": "Mode index 0=async, 1=21P, 2=15P, 3=9P, 4=7P, 5=5P, 6=wide 3P, 7=1P.", "direction": "output", "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+  ],
+  "parameterTypes": {
+    "FloorHz": {"description": "Asynchronous PWM frequency and minimum synchronous pulse rate.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "HysteresisHz": {"description": "Fundamental-frequency hysteresis at mode transitions.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "AsyncTo21Hz": {"description": "Provisional async-to-21P transition; default 300/21.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "Sync21To15Hz": {"description": "Provisional 21P-to-15P transition; default 300/15.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "Sync15To9Hz": {"description": "Provisional 15P-to-9P transition; default 300/9.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "She9To7Hz": {"description": "Provisional 9P-to-7P transition; default 300/7.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "She7To5Hz": {"description": "Provisional 7P-to-5P transition; default 300/5.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "She5ToWide3Hz": {"description": "Provisional 5P-to-wide-3P transition; default 300/3.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "Wide3To1Hz": {"description": "Provisional wide-3P-to-1P transition; default 300 Hz.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "ModeState": {"description": "Persistent active mode index.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+    "PreviousTheta": {"description": "Previous electrical angle for wrap detection.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+  }
+}

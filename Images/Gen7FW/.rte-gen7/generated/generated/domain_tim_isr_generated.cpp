@@ -46,25 +46,14 @@ void TimIsrInit(TimIsrState& state) {
         Cached = platform_config_load(Key, DefaultValue);
 
     }
-    // Init node: CfgSyncEnterHz
+    // Init node: CfgTransitionHysteresisHz
     {
-        state.CfgSyncEnterHz.Cached = 0.0f;
-        state.CfgSyncEnterHz.DefaultValue = 20.0f;
-        state.CfgSyncEnterHz.Key = "Induction.SyncEnterHz";
-        rte::Dimensionless& Cached = state.CfgSyncEnterHz.Cached;
-        rte::Dimensionless& DefaultValue = state.CfgSyncEnterHz.DefaultValue;
-        const char*& Key = state.CfgSyncEnterHz.Key;
-        Cached = platform_config_load(Key, DefaultValue);
-
-    }
-    // Init node: CfgSyncExitHz
-    {
-        state.CfgSyncExitHz.Cached = 0.0f;
-        state.CfgSyncExitHz.DefaultValue = 18.0f;
-        state.CfgSyncExitHz.Key = "Induction.SyncExitHz";
-        rte::Dimensionless& Cached = state.CfgSyncExitHz.Cached;
-        rte::Dimensionless& DefaultValue = state.CfgSyncExitHz.DefaultValue;
-        const char*& Key = state.CfgSyncExitHz.Key;
+        state.CfgTransitionHysteresisHz.Cached = 0.0f;
+        state.CfgTransitionHysteresisHz.DefaultValue = 0.5f;
+        state.CfgTransitionHysteresisHz.Key = "Induction.TransitionHysteresisHz";
+        rte::Dimensionless& Cached = state.CfgTransitionHysteresisHz.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgTransitionHysteresisHz.DefaultValue;
+        const char*& Key = state.CfgTransitionHysteresisHz.Key;
         Cached = platform_config_load(Key, DefaultValue);
 
     }
@@ -114,9 +103,15 @@ void TimIsrInit(TimIsrState& state) {
     }
     // Init node: ModulationScheduler
     {
+        state.ModulationScheduler.AsyncTo21Hz = 14.285714f;
+        state.ModulationScheduler.ModeState = 0.0f;
         state.ModulationScheduler.PreviousTheta = 0.0f;
-        state.ModulationScheduler.PulseState = 15.0f;
-        state.ModulationScheduler.SyncActive = 0.0f;
+        state.ModulationScheduler.She5ToWide3Hz = 100.0f;
+        state.ModulationScheduler.She7To5Hz = 60.0f;
+        state.ModulationScheduler.She9To7Hz = 42.857143f;
+        state.ModulationScheduler.Sync15To9Hz = 33.333333f;
+        state.ModulationScheduler.Sync21To15Hz = 20.0f;
+        state.ModulationScheduler.Wide3To1Hz = 300.0f;
     }
     // Init node: LogAngle
     {
@@ -132,16 +127,35 @@ void TimIsrInit(TimIsrState& state) {
     // Init node: PwmFrequency
     {
     }
-    // Init node: LogSync
+    // Init node: LogJubileeMode
     {
-        state.LogSync.Key = "ind_sync_active";
+        state.LogJubileeMode.Key = "ind_jubilee_mode";
+    }
+    // Init node: LogEffectivePulseHz
+    {
+        state.LogEffectivePulseHz.Key = "ind_effective_pulse_hz";
     }
     // Init node: LogPulseCount
     {
         state.LogPulseCount.Key = "ind_pulse_count";
     }
+    // Init node: JubileeModulator
+    {
+    }
+    // Init node: LogFsw
+    {
+        state.LogFsw.Key = "ind_fsw_hz";
+    }
+    // Init node: LogPwmUpdate
+    {
+        state.LogPwmUpdate.Key = "ind_pwm_update_hz";
+    }
     // Init node: PwmOut
     {
+    }
+    // Init node: LogModulation
+    {
+        state.LogModulation.Key = "ind_modulation";
     }
     // Init node: du
     {
@@ -154,14 +168,6 @@ void TimIsrInit(TimIsrState& state) {
     // Init node: dw
     {
         state.dw.Key = "dw";
-    }
-    // Init node: LogFsw
-    {
-        state.LogFsw.Key = "ind_fsw_hz";
-    }
-    // Init node: LogPwmUpdate
-    {
-        state.LogPwmUpdate.Key = "ind_pwm_update_hz";
     }
 }
 
@@ -203,21 +209,12 @@ Value = Stored;
         Value = Cached;
 
     }
-    // Step node: CfgSyncEnterHz (Values.Config)
+    // Step node: CfgTransitionHysteresisHz (Values.Config)
     {
-        rte::Dimensionless& Value = state.CfgSyncEnterHz.Value;
-        rte::Dimensionless& Cached = state.CfgSyncEnterHz.Cached;
-        rte::Dimensionless& DefaultValue = state.CfgSyncEnterHz.DefaultValue;
-        const char*& Key = state.CfgSyncEnterHz.Key;
-        Value = Cached;
-
-    }
-    // Step node: CfgSyncExitHz (Values.Config)
-    {
-        rte::Dimensionless& Value = state.CfgSyncExitHz.Value;
-        rte::Dimensionless& Cached = state.CfgSyncExitHz.Cached;
-        rte::Dimensionless& DefaultValue = state.CfgSyncExitHz.DefaultValue;
-        const char*& Key = state.CfgSyncExitHz.Key;
+        rte::Dimensionless& Value = state.CfgTransitionHysteresisHz.Value;
+        rte::Dimensionless& Cached = state.CfgTransitionHysteresisHz.Cached;
+        rte::Dimensionless& DefaultValue = state.CfgTransitionHysteresisHz.DefaultValue;
+        const char*& Key = state.CfgTransitionHysteresisHz.Key;
         Value = Cached;
 
     }
@@ -307,46 +304,51 @@ V_Beta  = rte::Volts(vmag * sinf(Theta));
 V_Mag   = rte::Volts(vmag);
 
     }
-    // Step node: ModulationScheduler (induction.SyncScheduler)
+    // Step node: ModulationScheduler (induction.JubileeScheduler)
     {
         const rte::Dimensionless Hz = state.FreqSlew.Out;
         const rte::Dimensionless Theta = state.AngleGen.Theta;
         const rte::Dimensionless FloorHz = state.CfgFswHz.Value;
-        const rte::Dimensionless EnterHz = state.CfgSyncEnterHz.Value;
-        const rte::Dimensionless ExitHz = state.CfgSyncExitHz.Value;
-        rte::Dimensionless& FswHz = state.ModulationScheduler.FswHz;
-        rte::Dimensionless& Active = state.ModulationScheduler.Active;
+        const rte::Dimensionless HysteresisHz = state.CfgTransitionHysteresisHz.Value;
+        rte::Dimensionless& TimerHz = state.ModulationScheduler.TimerHz;
+        rte::Dimensionless& EffectiveHz = state.ModulationScheduler.EffectiveHz;
         rte::Dimensionless& PulseCount = state.ModulationScheduler.PulseCount;
+        rte::Boolean& UsePattern = state.ModulationScheduler.UsePattern;
+        rte::Dimensionless& Mode = state.ModulationScheduler.Mode;
+        rte::Dimensionless& AsyncTo21Hz = state.ModulationScheduler.AsyncTo21Hz;
+        rte::Dimensionless& ModeState = state.ModulationScheduler.ModeState;
         rte::Dimensionless& PreviousTheta = state.ModulationScheduler.PreviousTheta;
-        rte::Dimensionless& PulseState = state.ModulationScheduler.PulseState;
-        rte::Dimensionless& SyncActive = state.ModulationScheduler.SyncActive;
+        rte::Dimensionless& She5ToWide3Hz = state.ModulationScheduler.She5ToWide3Hz;
+        rte::Dimensionless& She7To5Hz = state.ModulationScheduler.She7To5Hz;
+        rte::Dimensionless& She9To7Hz = state.ModulationScheduler.She9To7Hz;
+        rte::Dimensionless& Sync15To9Hz = state.ModulationScheduler.Sync15To9Hz;
+        rte::Dimensionless& Sync21To15Hz = state.ModulationScheduler.Sync21To15Hz;
+        rte::Dimensionless& Wide3To1Hz = state.ModulationScheduler.Wide3To1Hz;
         const float magnitude = fabsf(Hz);
-if (SyncActive) {
-    if (magnitude <= ExitHz) {
-        SyncActive = 0.0f;
-        PulseState = 15.0f;
-    }
-} else if (magnitude >= EnterHz) {
-    SyncActive = 1.0f;
-    PulseState = 15.0f;
+const float thresholds[7] = {
+    AsyncTo21Hz, Sync21To15Hz, Sync15To9Hz, She9To7Hz,
+    She7To5Hz, She5ToWide3Hz, Wide3To1Hz
+};
+int desired = static_cast<int>(ModeState + 0.5f);
+if (desired < 0) desired = 0;
+if (desired > 7) desired = 7;
+while (desired < 7 && magnitude >= thresholds[desired]) ++desired;
+while (desired > 0 && magnitude < thresholds[desired - 1] - HysteresisHz) --desired;
+if (fabsf(Theta - PreviousTheta) > 3.14159265358979323846f) {
+    ModeState = static_cast<float>(desired);
 }
 
-if (SyncActive) {
-    float desired = 15.0f;
-    if (magnitude >= FloorHz) desired = 1.0f;
-    else if (magnitude * 3.0f >= FloorHz) desired = 3.0f;
-    else if (magnitude * 7.0f >= FloorHz) desired = 7.0f;
-    if (fabsf(Theta - PreviousTheta) > 3.14159265358979323846f) {
-        PulseState = desired;
-    }
-} else {
-    PulseState = 15.0f;
-}
-
-FswHz = SyncActive ? PulseState * magnitude : FloorHz;
-if (FswHz < FloorHz) FswHz = FloorHz;
-PulseCount = PulseState;
-Active = SyncActive;
+const int pulses[8] = {0, 21, 15, 9, 7, 5, 3, 1};
+int mode = static_cast<int>(ModeState + 0.5f);
+if (mode < 0) mode = 0;
+if (mode > 7) mode = 7;
+const float pulse_count = static_cast<float>(pulses[mode]);
+PulseCount = pulse_count;
+Mode = static_cast<float>(mode);
+UsePattern = mode == 7;
+EffectiveHz = mode == 0 ? FloorHz : pulse_count * magnitude;
+if (mode == 0) TimerHz = FloorHz;
+else TimerHz = fmaxf(FloorHz, pulse_count * magnitude);
 PreviousTheta = Theta;
 
     }
@@ -418,17 +420,24 @@ Duty_C = duty_c_pct;
     }
     // Step node: PwmFrequency (induction.PwmFrequency)
     {
-        const rte::Dimensionless RequestedHz = state.ModulationScheduler.FswHz;
+        const rte::Dimensionless RequestedHz = state.ModulationScheduler.TimerHz;
         rte::Dimensionless& AppliedHz = state.PwmFrequency.AppliedHz;
         rte::Dimensionless& UpdateHz = state.PwmFrequency.UpdateHz;
         AppliedHz = platform_pwm_set_frequency(RequestedHz);
 UpdateHz = platform_pwm_get_update_frequency();
 
     }
-    // Step node: LogSync (Debug.TelemetryLog)
+    // Step node: LogJubileeMode (Debug.TelemetryLog)
     {
-        const rte::Dimensionless Value = state.ModulationScheduler.Active;
-        const char*& Key = state.LogSync.Key;
+        const rte::Dimensionless Value = state.ModulationScheduler.Mode;
+        const char*& Key = state.LogJubileeMode.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: LogEffectivePulseHz (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.ModulationScheduler.EffectiveHz;
+        const char*& Key = state.LogEffectivePulseHz.Key;
         platform_telemetry_log_f32(Key, Value);
 
     }
@@ -439,33 +448,60 @@ UpdateHz = platform_pwm_get_update_frequency();
         platform_telemetry_log_f32(Key, Value);
 
     }
-    // Step node: PwmOut (Actuators.PwmOut)
+    // Step node: JubileeModulator (induction.JubileeModulator)
     {
-        const rte::Dimensionless Duty_A = state.Svpwm.Duty_A;
-        const rte::Dimensionless Duty_B = state.Svpwm.Duty_B;
-        const rte::Dimensionless Duty_C = state.Svpwm.Duty_C;
-        platform_pwm_set(Duty_A, Duty_B, Duty_C);
-
+        const rte::Dimensionless Theta = state.AngleGen.Theta;
+        const rte::Voltage V_Dc = state.VdcSense.V_Dc;
+        const rte::Voltage V_Alpha = state.VHzGen.V_Alpha;
+        const rte::Voltage V_Beta = state.VHzGen.V_Beta;
+        const rte::Dimensionless PulseCount = state.ModulationScheduler.PulseCount;
+        const rte::Boolean UsePattern = state.ModulationScheduler.UsePattern;
+        const rte::Dimensionless SvpwmA = state.Svpwm.Duty_A;
+        const rte::Dimensionless SvpwmB = state.Svpwm.Duty_B;
+        const rte::Dimensionless SvpwmC = state.Svpwm.Duty_C;
+        rte::Dimensionless& Duty_A = state.JubileeModulator.Duty_A;
+        rte::Dimensionless& Duty_B = state.JubileeModulator.Duty_B;
+        rte::Dimensionless& Duty_C = state.JubileeModulator.Duty_C;
+        rte::Dimensionless& Modulation = state.JubileeModulator.Modulation;
+        rte::Dimensionless& AngleCount = state.JubileeModulator.AngleCount;
+        float duty_a = SvpwmA;
+float duty_b = SvpwmB;
+float duty_c = SvpwmC;
+const float vdc = V_Dc.in(au::volts);
+const float valpha = V_Alpha.in(au::volts);
+const float vbeta = V_Beta.in(au::volts);
+const float magnitude = sqrtf(valpha * valpha + vbeta * vbeta);
+const float modulation = vdc > 1.0f ? magnitude * 1.7320508075688772f / vdc : 0.0f;
+Modulation = modulation;
+AngleCount = 0.0f;
+if (UsePattern && vdc > 1.0f) {
+    constexpr float PI = 3.14159265358979323846f;
+    constexpr float TWO_PI = 6.28318530717958647692f;
+    const int pulses = static_cast<int>(PulseCount + 0.5f);
+    float angles[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    const int count = platform_she_angles(static_cast<uint8_t>(pulses), modulation, angles);
+    AngleCount = static_cast<float>(count);
+    const float base = platform_she_phase_offset(static_cast<uint8_t>(pulses));
+    const float offsets[3] = {base, base - 2.0f * PI / 3.0f, base + 2.0f * PI / 3.0f};
+    float duties[3];
+    for (int phase = 0; phase < 3; ++phase) {
+        float theta = fmodf(Theta + offsets[phase], TWO_PI);
+        if (theta < 0.0f) theta += TWO_PI;
+        bool high = theta < PI;
+        float quarter = high ? theta : theta - PI;
+        if (quarter > PI * 0.5f) quarter = PI - quarter;
+        for (int i = 0; i < count; ++i) {
+            if (quarter >= angles[i]) high = !high;
+        }
+        duties[phase] = high ? 100.0f : 0.0f;
     }
-    // Step node: du (Debug.TelemetryLog)
-    {
-        const rte::Dimensionless Value = state.Svpwm.Duty_A;
-        const char*& Key = state.du.Key;
-        platform_telemetry_log_f32(Key, Value);
-
-    }
-    // Step node: dv (Debug.TelemetryLog)
-    {
-        const rte::Dimensionless Value = state.Svpwm.Duty_B;
-        const char*& Key = state.dv.Key;
-        platform_telemetry_log_f32(Key, Value);
-
-    }
-    // Step node: dw (Debug.TelemetryLog)
-    {
-        const rte::Dimensionless Value = state.Svpwm.Duty_C;
-        const char*& Key = state.dw.Key;
-        platform_telemetry_log_f32(Key, Value);
+    duty_a = duties[0];
+    duty_b = duties[1];
+    duty_c = duties[2];
+}
+Duty_A = duty_a;
+Duty_B = duty_b;
+Duty_C = duty_c;
 
     }
     // Step node: LogFsw (Debug.TelemetryLog)
@@ -479,6 +515,42 @@ UpdateHz = platform_pwm_get_update_frequency();
     {
         const rte::Dimensionless Value = state.PwmFrequency.UpdateHz;
         const char*& Key = state.LogPwmUpdate.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: PwmOut (Actuators.PwmOut)
+    {
+        const rte::Dimensionless Duty_A = state.JubileeModulator.Duty_A;
+        const rte::Dimensionless Duty_B = state.JubileeModulator.Duty_B;
+        const rte::Dimensionless Duty_C = state.JubileeModulator.Duty_C;
+        platform_pwm_set(Duty_A, Duty_B, Duty_C);
+
+    }
+    // Step node: LogModulation (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.JubileeModulator.Modulation;
+        const char*& Key = state.LogModulation.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: du (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.JubileeModulator.Duty_A;
+        const char*& Key = state.du.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: dv (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.JubileeModulator.Duty_B;
+        const char*& Key = state.dv.Key;
+        platform_telemetry_log_f32(Key, Value);
+
+    }
+    // Step node: dw (Debug.TelemetryLog)
+    {
+        const rte::Dimensionless Value = state.JubileeModulator.Duty_C;
+        const char*& Key = state.dw.Key;
         platform_telemetry_log_f32(Key, Value);
 
     }
@@ -515,9 +587,15 @@ void TimIsrStart(TimIsrState& state) {
     }
     // Reset node: ModulationScheduler
     {
+        state.ModulationScheduler.AsyncTo21Hz = 14.285714f;
+        state.ModulationScheduler.ModeState = 0.0f;
         state.ModulationScheduler.PreviousTheta = 0.0f;
-        state.ModulationScheduler.PulseState = 15.0f;
-        state.ModulationScheduler.SyncActive = 0.0f;
+        state.ModulationScheduler.She5ToWide3Hz = 100.0f;
+        state.ModulationScheduler.She7To5Hz = 60.0f;
+        state.ModulationScheduler.She9To7Hz = 42.857143f;
+        state.ModulationScheduler.Sync15To9Hz = 33.333333f;
+        state.ModulationScheduler.Sync21To15Hz = 20.0f;
+        state.ModulationScheduler.Wide3To1Hz = 300.0f;
     }
     // Reset node: LogAngle
     {
@@ -533,16 +611,35 @@ void TimIsrStart(TimIsrState& state) {
     // Reset node: PwmFrequency
     {
     }
-    // Reset node: LogSync
+    // Reset node: LogJubileeMode
     {
-        state.LogSync.Key = "ind_sync_active";
+        state.LogJubileeMode.Key = "ind_jubilee_mode";
+    }
+    // Reset node: LogEffectivePulseHz
+    {
+        state.LogEffectivePulseHz.Key = "ind_effective_pulse_hz";
     }
     // Reset node: LogPulseCount
     {
         state.LogPulseCount.Key = "ind_pulse_count";
     }
+    // Reset node: JubileeModulator
+    {
+    }
+    // Reset node: LogFsw
+    {
+        state.LogFsw.Key = "ind_fsw_hz";
+    }
+    // Reset node: LogPwmUpdate
+    {
+        state.LogPwmUpdate.Key = "ind_pwm_update_hz";
+    }
     // Reset node: PwmOut
     {
+    }
+    // Reset node: LogModulation
+    {
+        state.LogModulation.Key = "ind_modulation";
     }
     // Reset node: du
     {
@@ -555,14 +652,6 @@ void TimIsrStart(TimIsrState& state) {
     // Reset node: dw
     {
         state.dw.Key = "dw";
-    }
-    // Reset node: LogFsw
-    {
-        state.LogFsw.Key = "ind_fsw_hz";
-    }
-    // Reset node: LogPwmUpdate
-    {
-        state.LogPwmUpdate.Key = "ind_pwm_update_hz";
     }
 }
 
@@ -583,13 +672,9 @@ void TimIsrStop(TimIsrState& state) {
     {
         state.CfgFswHz.Value = rte::Dimensionless();
     }
-    // Zero node: CfgSyncEnterHz
+    // Zero node: CfgTransitionHysteresisHz
     {
-        state.CfgSyncEnterHz.Value = rte::Dimensionless();
-    }
-    // Zero node: CfgSyncExitHz
-    {
-        state.CfgSyncExitHz.Value = rte::Dimensionless();
+        state.CfgTransitionHysteresisHz.Value = rte::Dimensionless();
     }
     // Zero node: CfgVoltsPerHz
     {
@@ -625,9 +710,11 @@ void TimIsrStop(TimIsrState& state) {
     }
     // Zero node: ModulationScheduler
     {
-        state.ModulationScheduler.FswHz = rte::Dimensionless();
-        state.ModulationScheduler.Active = rte::Dimensionless();
+        state.ModulationScheduler.TimerHz = rte::Dimensionless();
+        state.ModulationScheduler.EffectiveHz = rte::Dimensionless();
         state.ModulationScheduler.PulseCount = rte::Dimensionless();
+        state.ModulationScheduler.UsePattern = rte::Boolean();
+        state.ModulationScheduler.Mode = rte::Dimensionless();
     }
     // Zero node: LogAngle
     {
@@ -646,13 +733,33 @@ void TimIsrStop(TimIsrState& state) {
         state.PwmFrequency.AppliedHz = rte::Dimensionless();
         state.PwmFrequency.UpdateHz = rte::Dimensionless();
     }
-    // Zero node: LogSync
+    // Zero node: LogJubileeMode
+    {
+    }
+    // Zero node: LogEffectivePulseHz
     {
     }
     // Zero node: LogPulseCount
     {
     }
+    // Zero node: JubileeModulator
+    {
+        state.JubileeModulator.Duty_A = rte::Dimensionless();
+        state.JubileeModulator.Duty_B = rte::Dimensionless();
+        state.JubileeModulator.Duty_C = rte::Dimensionless();
+        state.JubileeModulator.Modulation = rte::Dimensionless();
+        state.JubileeModulator.AngleCount = rte::Dimensionless();
+    }
+    // Zero node: LogFsw
+    {
+    }
+    // Zero node: LogPwmUpdate
+    {
+    }
     // Zero node: PwmOut
+    {
+    }
+    // Zero node: LogModulation
     {
     }
     // Zero node: du
@@ -662,12 +769,6 @@ void TimIsrStop(TimIsrState& state) {
     {
     }
     // Zero node: dw
-    {
-    }
-    // Zero node: LogFsw
-    {
-    }
-    // Zero node: LogPwmUpdate
     {
     }
 }
@@ -702,24 +803,14 @@ static float get_CfgFswHz_cached(const void* state) {
     return s->CfgFswHz.Cached;
 }
 
-static void set_CfgSyncEnterHz_cached(void* state, float value) {
+static void set_CfgTransitionHysteresisHz_cached(void* state, float value) {
     TimIsrState* s = static_cast<TimIsrState*>(state);
-    s->CfgSyncEnterHz.Cached = value;
+    s->CfgTransitionHysteresisHz.Cached = value;
 }
 
-static float get_CfgSyncEnterHz_cached(const void* state) {
+static float get_CfgTransitionHysteresisHz_cached(const void* state) {
     const TimIsrState* s = static_cast<const TimIsrState*>(state);
-    return s->CfgSyncEnterHz.Cached;
-}
-
-static void set_CfgSyncExitHz_cached(void* state, float value) {
-    TimIsrState* s = static_cast<TimIsrState*>(state);
-    s->CfgSyncExitHz.Cached = value;
-}
-
-static float get_CfgSyncExitHz_cached(const void* state) {
-    const TimIsrState* s = static_cast<const TimIsrState*>(state);
-    return s->CfgSyncExitHz.Cached;
+    return s->CfgTransitionHysteresisHz.Cached;
 }
 
 static void set_CfgVoltsPerHz_cached(void* state, float value) {
@@ -746,13 +837,12 @@ const RteParamDesc g_tim_isr_configs[] = {
     {"Induction.SlewRateHzPs", set_CfgSlewRate_cached, get_CfgSlewRate_cached},
     {"Induction.SlewDownRateHzPs", set_CfgSlewDownRate_cached, get_CfgSlewDownRate_cached},
     {"Induction.FswHz", set_CfgFswHz_cached, get_CfgFswHz_cached},
-    {"Induction.SyncEnterHz", set_CfgSyncEnterHz_cached, get_CfgSyncEnterHz_cached},
-    {"Induction.SyncExitHz", set_CfgSyncExitHz_cached, get_CfgSyncExitHz_cached},
+    {"Induction.TransitionHysteresisHz", set_CfgTransitionHysteresisHz_cached, get_CfgTransitionHysteresisHz_cached},
     {"Induction.VoltsPerHz", set_CfgVoltsPerHz_cached, get_CfgVoltsPerHz_cached},
     {"Induction.BoostVolts", set_CfgBoostVolts_cached, get_CfgBoostVolts_cached},
 };
 
-const size_t g_tim_isr_config_count = 7;
+const size_t g_tim_isr_config_count = 6;
 
 static void set_TargetHz_stored(void* state, float value) {
     TimIsrState* s = static_cast<TimIsrState*>(state);

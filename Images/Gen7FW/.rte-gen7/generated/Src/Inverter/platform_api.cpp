@@ -13,6 +13,7 @@
 #include "Inverter/Control/FaultManager.h"
 #include "Inverter/Control/CurrentObserver.h"
 #include "Inverter/Control/CurrentLoopMath.h"
+#include "Inverter/Control/JubileeShe.h"
 #include "Inverter/Telemetry.h"
 #include "Inverter/Drivers/Logging/TraceRecorder.h"
 
@@ -57,17 +58,34 @@ void platform_pwm_set_voltage_vector(float valpha, float vbeta, float vdc) {
 }
 
 float platform_pwm_set_frequency(float requested_hz) {
+    static float last_requested_hz = 0.0f;
+    static float last_applied_hz = 0.0f;
     if (!std::isfinite(requested_hz)) return PWM_GetFrequency();
     if (requested_hz < 300.0f) requested_hz = 300.0f;
     if (requested_hz > 16000.0f) requested_hz = 16000.0f;
-    if (std::fabs(requested_hz - PWM_GetFrequency()) >= 0.49f) {
+    if (std::fabs(requested_hz - last_requested_hz) >= 0.49f ||
+        std::fabs(PWM_GetFrequency() - last_applied_hz) >= 0.49f) {
         PWM_SetFrequency(static_cast<uint32_t>(requested_hz + 0.5f));
+        last_requested_hz = requested_hz;
+        last_applied_hz = PWM_GetFrequency();
     }
     return PWM_GetFrequency();
 }
 
 float platform_pwm_get_update_frequency(void) {
     return PWM_GetUpdateFrequency();
+}
+
+uint8_t platform_she_angles(uint8_t pulses, float modulation, float* angles) {
+    const auto result = Inverter::JubileeShe::anglesForPulses(pulses, modulation);
+    if (angles != nullptr) {
+        for (uint8_t i = 0; i < 4; ++i) angles[i] = result.radians[i];
+    }
+    return result.count;
+}
+
+float platform_she_phase_offset(uint8_t pulses) {
+    return Inverter::JubileeShe::phaseOffsetRadians(pulses);
 }
 
 /* --------------------------------------------------------------------------

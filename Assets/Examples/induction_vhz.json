@@ -96,30 +96,19 @@
     },
     {
       "from": {
-        "nodeId": "CfgSyncEnterHz",
+        "nodeId": "CfgTransitionHysteresisHz",
         "portName": "Value"
       },
-      "id": "c_cfg_sync_enter",
+      "id": "c_cfg_transition_hysteresis",
       "to": {
         "nodeId": "ModulationScheduler",
-        "portName": "EnterHz"
-      }
-    },
-    {
-      "from": {
-        "nodeId": "CfgSyncExitHz",
-        "portName": "Value"
-      },
-      "id": "c_cfg_sync_exit",
-      "to": {
-        "nodeId": "ModulationScheduler",
-        "portName": "ExitHz"
+        "portName": "HysteresisHz"
       }
     },
     {
       "from": {
         "nodeId": "ModulationScheduler",
-        "portName": "FswHz"
+        "portName": "TimerHz"
       },
       "id": "c_scheduler_fsw",
       "to": {
@@ -184,6 +173,39 @@
     },
     {
       "from": {
+        "nodeId": "AngleGen",
+        "portName": "Theta"
+      },
+      "id": "c_angle_to_jubilee",
+      "to": {
+        "nodeId": "JubileeModulator",
+        "portName": "Theta"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "ModulationScheduler",
+        "portName": "PulseCount"
+      },
+      "id": "c_pulse_count_to_jubilee",
+      "to": {
+        "nodeId": "JubileeModulator",
+        "portName": "PulseCount"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "ModulationScheduler",
+        "portName": "UsePattern"
+      },
+      "id": "c_use_pattern_to_jubilee",
+      "to": {
+        "nodeId": "JubileeModulator",
+        "portName": "UsePattern"
+      }
+    },
+    {
+      "from": {
         "nodeId": "VHzGen",
         "portName": "V_Alpha"
       },
@@ -206,6 +228,28 @@
     },
     {
       "from": {
+        "nodeId": "VHzGen",
+        "portName": "V_Alpha"
+      },
+      "id": "c_valpha_to_jubilee",
+      "to": {
+        "nodeId": "JubileeModulator",
+        "portName": "V_Alpha"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "VHzGen",
+        "portName": "V_Beta"
+      },
+      "id": "c_vbeta_to_jubilee",
+      "to": {
+        "nodeId": "JubileeModulator",
+        "portName": "V_Beta"
+      }
+    },
+    {
+      "from": {
         "nodeId": "VdcSense",
         "portName": "V_Dc"
       },
@@ -217,13 +261,24 @@
     },
     {
       "from": {
+        "nodeId": "VdcSense",
+        "portName": "V_Dc"
+      },
+      "id": "c_vdc_to_jubilee",
+      "to": {
+        "nodeId": "JubileeModulator",
+        "portName": "V_Dc"
+      }
+    },
+    {
+      "from": {
         "nodeId": "Svpwm",
         "portName": "Duty_A"
       },
       "id": "c_duty_a",
       "to": {
-        "nodeId": "PwmOut",
-        "portName": "Duty_A"
+        "nodeId": "JubileeModulator",
+        "portName": "SvpwmA"
       }
     },
     {
@@ -233,8 +288,8 @@
       },
       "id": "c_duty_b",
       "to": {
-        "nodeId": "PwmOut",
-        "portName": "Duty_B"
+        "nodeId": "JubileeModulator",
+        "portName": "SvpwmB"
       }
     },
     {
@@ -243,6 +298,39 @@
         "portName": "Duty_C"
       },
       "id": "c_duty_c",
+      "to": {
+        "nodeId": "JubileeModulator",
+        "portName": "SvpwmC"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "JubileeModulator",
+        "portName": "Duty_A"
+      },
+      "id": "c_jubilee_duty_a",
+      "to": {
+        "nodeId": "PwmOut",
+        "portName": "Duty_A"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "JubileeModulator",
+        "portName": "Duty_B"
+      },
+      "id": "c_jubilee_duty_b",
+      "to": {
+        "nodeId": "PwmOut",
+        "portName": "Duty_B"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "JubileeModulator",
+        "portName": "Duty_C"
+      },
+      "id": "c_jubilee_duty_c",
       "to": {
         "nodeId": "PwmOut",
         "portName": "Duty_C"
@@ -306,11 +394,33 @@
     {
       "from": {
         "nodeId": "ModulationScheduler",
-        "portName": "Active"
+        "portName": "Mode"
       },
-      "id": "c_log_sync",
+      "id": "c_log_jubilee_mode",
       "to": {
-        "nodeId": "LogSync",
+        "nodeId": "LogJubileeMode",
+        "portName": "Value"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "ModulationScheduler",
+        "portName": "EffectiveHz"
+      },
+      "id": "c_log_effective_pulse_hz",
+      "to": {
+        "nodeId": "LogEffectivePulseHz",
+        "portName": "Value"
+      }
+    },
+    {
+      "from": {
+        "nodeId": "JubileeModulator",
+        "portName": "Modulation"
+      },
+      "id": "c_log_modulation",
+      "to": {
+        "nodeId": "LogModulation",
         "portName": "Value"
       }
     },
@@ -360,7 +470,7 @@
     },
     {
       "from": {
-        "nodeId": "Svpwm",
+        "nodeId": "JubileeModulator",
         "portName": "Duty_A"
       },
       "id": "gui_conn_13",
@@ -371,7 +481,7 @@
     },
     {
       "from": {
-        "nodeId": "Svpwm",
+        "nodeId": "JubileeModulator",
         "portName": "Duty_B"
       },
       "id": "gui_conn_34",
@@ -382,7 +492,7 @@
     },
     {
       "from": {
-        "nodeId": "Svpwm",
+        "nodeId": "JubileeModulator",
         "portName": "Duty_C"
       },
       "id": "gui_conn_73",
@@ -3376,6 +3486,75 @@
       "classDefinition": "",
       "classHeader": "",
       "constructorCode": "",
+      "defaultName": "JubileeScheduler",
+      "description": "Experimental 300 Hz async, synchronous 21P, 15P, 9P, 7P, 5P, wide 3P, and six-step 1P sequence using configurable provisional transition frequencies.",
+      "displayName": "Provisional Jubilee Modulation Scheduler",
+      "domain": "",
+      "id": "induction.JubileeScheduler",
+      "inlineCode": "const float magnitude = fabsf(Hz);\nconst float thresholds[7] = {\n    AsyncTo21Hz, Sync21To15Hz, Sync15To9Hz, She9To7Hz,\n    She7To5Hz, She5ToWide3Hz, Wide3To1Hz\n};\nint desired = static_cast<int>(ModeState + 0.5f);\nif (desired < 0) desired = 0;\nif (desired > 7) desired = 7;\nwhile (desired < 7 && magnitude >= thresholds[desired]) ++desired;\nwhile (desired > 0 && magnitude < thresholds[desired - 1] - HysteresisHz) --desired;\nif (fabsf(Theta - PreviousTheta) > 3.14159265358979323846f) {\n    ModeState = static_cast<float>(desired);\n}\n\nconst int pulses[8] = {0, 21, 15, 9, 7, 5, 3, 1};\nint mode = static_cast<int>(ModeState + 0.5f);\nif (mode < 0) mode = 0;\nif (mode > 7) mode = 7;\nconst float pulse_count = static_cast<float>(pulses[mode]);\nPulseCount = pulse_count;\nMode = static_cast<float>(mode);\nUsePattern = mode == 7;\nEffectiveHz = mode == 0 ? FloorHz : pulse_count * magnitude;\nif (mode == 0) TimerHz = FloorHz;\nelse TimerHz = fmaxf(FloorHz, pulse_count * magnitude);\nPreviousTheta = Theta;\n",
+      "inputPorts": [
+        {"name": "Hz", "description": "Electrical fundamental frequency in hertz.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Theta", "description": "Wrapped electrical angle used for cycle-boundary transitions.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "isEntryPoint": false,
+      "maxInstances": 0,
+      "outputPorts": [
+        {"name": "TimerHz", "description": "Requested TIM1 frequency for the active mode.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "EffectiveHz", "description": "Effective gate-pulse rate for the active mode.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "PulseCount", "description": "Active pulse count: 0 in async mode, otherwise 21/15/9/7/5/3/1.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "UsePattern", "description": "True only in six-step 1P mode.", "direction": "output", "optional": false, "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Mode", "description": "Mode index 0=async, 1=21P, 2=15P, 3=9P, 4=7P, 5=5P, 6=wide 3P, 7=1P.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "parameterTypes": {
+        "AsyncTo21Hz": {"description": "Provisional async-to-21P transition; default 300/21.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "FloorHz": {"description": "Asynchronous PWM frequency and minimum synchronous pulse rate.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "HysteresisHz": {"description": "Fundamental-frequency hysteresis at mode transitions.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "ModeState": {"description": "Persistent active mode index.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "PreviousTheta": {"description": "Previous electrical angle for wrap detection.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "She5ToWide3Hz": {"description": "Provisional 5P-to-wide-3P transition; default 300/3.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "She7To5Hz": {"description": "Provisional 7P-to-5P transition; default 300/5.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "She9To7Hz": {"description": "Provisional 9P-to-7P transition; default 300/7.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Sync15To9Hz": {"description": "Provisional 15P-to-9P transition; default 300/9.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Sync21To15Hz": {"description": "Provisional 21P-to-15P transition; default 300/15.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"},
+        "Wide3To1Hz": {"description": "Provisional wide-3P-to-1P transition; default 300 Hz.", "quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}
+      }
+    },
+    {
+      "classDefinition": "",
+      "classHeader": "",
+      "constructorCode": "",
+      "defaultName": "JubileeModulator",
+      "description": "Passes through SVPWM for all asynchronous and synchronous PWM modes and generates six-step duties in 1P mode.",
+      "displayName": "Provisional Jubilee Hybrid Modulator",
+      "domain": "",
+      "id": "induction.JubileeModulator",
+      "inlineCode": "float duty_a = SvpwmA;\nfloat duty_b = SvpwmB;\nfloat duty_c = SvpwmC;\nconst float vdc = V_Dc.in(au::volts);\nconst float valpha = V_Alpha.in(au::volts);\nconst float vbeta = V_Beta.in(au::volts);\nconst float magnitude = sqrtf(valpha * valpha + vbeta * vbeta);\nconst float modulation = vdc > 1.0f ? magnitude * 1.7320508075688772f / vdc : 0.0f;\nModulation = modulation;\nAngleCount = 0.0f;\nif (UsePattern && vdc > 1.0f) {\n    constexpr float PI = 3.14159265358979323846f;\n    constexpr float TWO_PI = 6.28318530717958647692f;\n    const int pulses = static_cast<int>(PulseCount + 0.5f);\n    float angles[4] = {0.0f, 0.0f, 0.0f, 0.0f};\n    const int count = platform_she_angles(static_cast<uint8_t>(pulses), modulation, angles);\n    AngleCount = static_cast<float>(count);\n    const float base = platform_she_phase_offset(static_cast<uint8_t>(pulses));\n    const float offsets[3] = {base, base - 2.0f * PI / 3.0f, base + 2.0f * PI / 3.0f};\n    float duties[3];\n    for (int phase = 0; phase < 3; ++phase) {\n        float theta = fmodf(Theta + offsets[phase], TWO_PI);\n        if (theta < 0.0f) theta += TWO_PI;\n        bool high = theta < PI;\n        float quarter = high ? theta : theta - PI;\n        if (quarter > PI * 0.5f) quarter = PI - quarter;\n        for (int i = 0; i < count; ++i) {\n            if (quarter >= angles[i]) high = !high;\n        }\n        duties[phase] = high ? 100.0f : 0.0f;\n    }\n    duty_a = duties[0];\n    duty_b = duties[1];\n    duty_c = duties[2];\n}\nDuty_A = duty_a;\nDuty_B = duty_b;\nDuty_C = duty_c;\n",
+      "inputPorts": [
+        {"name": "Theta", "description": "Electrical angle in radians.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "V_Dc", "description": "DC-link voltage.", "direction": "input", "optional": false, "type": {"quantity": "voltage", "frame": "scalar", "dtype": "f32"}},
+        {"name": "V_Alpha", "description": "Requested stationary alpha voltage.", "direction": "input", "optional": false, "type": {"quantity": "voltage", "frame": "scalar", "dtype": "f32"}},
+        {"name": "V_Beta", "description": "Requested stationary beta voltage.", "direction": "input", "optional": false, "type": {"quantity": "voltage", "frame": "scalar", "dtype": "f32"}},
+        {"name": "PulseCount", "description": "Active pattern pulse count.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "UsePattern", "description": "True selects six-step waveform generation.", "direction": "input", "optional": false, "type": {"quantity": "boolean", "frame": "scalar", "dtype": "f32"}},
+        {"name": "SvpwmA", "description": "SVPWM phase-A duty in percent.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "SvpwmB", "description": "SVPWM phase-B duty in percent.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "SvpwmC", "description": "SVPWM phase-C duty in percent.", "direction": "input", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "isEntryPoint": false,
+      "maxInstances": 0,
+      "outputPorts": [
+        {"name": "Duty_A", "description": "Selected phase-A duty in percent.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Duty_B", "description": "Selected phase-B duty in percent.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Duty_C", "description": "Selected phase-C duty in percent.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "Modulation", "description": "Requested modulation index before per-pattern clamping.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}},
+        {"name": "AngleCount", "description": "Active internal switching-angle count.", "direction": "output", "optional": false, "type": {"quantity": "dimensionless", "frame": "scalar", "dtype": "f32"}}
+      ],
+      "parameterTypes": {}
+    },
+    {
+      "classDefinition": "",
+      "classHeader": "",
+      "constructorCode": "",
       "defaultName": "VHzToAlphaBeta",
       "description": "Scalar V/Hz law: converts frequency and angle to alpha-beta voltage vector.",
       "displayName": "V/Hz to Alpha/Beta",
@@ -3542,26 +3721,11 @@
     {
       "displayName": "",
       "domain": "tim_isr",
-      "id": "CfgSyncEnterHz",
+      "id": "CfgTransitionHysteresisHz",
       "parameters": {
         "Cached": "0.0",
-        "DefaultValue": "20.0",
-        "Key": "Induction.SyncEnterHz"
-      },
-      "position": {
-        "x": 150.0,
-        "y": 780.0
-      },
-      "type": "Values.Config"
-    },
-    {
-      "displayName": "",
-      "domain": "tim_isr",
-      "id": "CfgSyncExitHz",
-      "parameters": {
-        "Cached": "0.0",
-        "DefaultValue": "18.0",
-        "Key": "Induction.SyncExitHz"
+        "DefaultValue": "0.5",
+        "Key": "Induction.TransitionHysteresisHz"
       },
       "position": {
         "x": 150.0,
@@ -3575,22 +3739,26 @@
       "id": "ModulationScheduler",
       "parameterInputs": [
         "FloorHz",
-        "EnterHz",
-        "ExitHz"
+        "HysteresisHz"
       ],
       "parameters": {
-        "EnterHz": "20.0",
-        "ExitHz": "18.0",
+        "AsyncTo21Hz": "14.285714",
         "FloorHz": "300.0",
+        "HysteresisHz": "0.5",
+        "ModeState": "0.0",
         "PreviousTheta": "0.0",
-        "PulseState": "15.0",
-        "SyncActive": "0.0"
+        "She5ToWide3Hz": "100.0",
+        "She7To5Hz": "60.0",
+        "She9To7Hz": "42.857143",
+        "Sync15To9Hz": "33.333333",
+        "Sync21To15Hz": "20.0",
+        "Wide3To1Hz": "300.0"
       },
       "position": {
         "x": 541.0,
         "y": 780.0
       },
-      "type": "induction.SyncScheduler"
+      "type": "induction.JubileeScheduler"
     },
     {
       "displayName": "",
@@ -3689,6 +3857,17 @@
     {
       "displayName": "",
       "domain": "tim_isr",
+      "id": "JubileeModulator",
+      "parameters": {},
+      "position": {
+        "x": 1870.0,
+        "y": 330.0
+      },
+      "type": "induction.JubileeModulator"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
       "id": "PwmOut",
       "parameters": {},
       "position": {
@@ -3739,13 +3918,39 @@
     {
       "displayName": "",
       "domain": "tim_isr",
-      "id": "LogSync",
+      "id": "LogJubileeMode",
       "parameters": {
-        "Key": "ind_sync_active"
+        "Key": "ind_jubilee_mode"
       },
       "position": {
         "x": 847.0,
         "y": 1230.0
+      },
+      "type": "Debug.TelemetryLog"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "LogEffectivePulseHz",
+      "parameters": {
+        "Key": "ind_effective_pulse_hz"
+      },
+      "position": {
+        "x": 1100.0,
+        "y": 1230.0
+      },
+      "type": "Debug.TelemetryLog"
+    },
+    {
+      "displayName": "",
+      "domain": "tim_isr",
+      "id": "LogModulation",
+      "parameters": {
+        "Key": "ind_modulation"
+      },
+      "position": {
+        "x": 1870.0,
+        "y": 580.0
       },
       "type": "Debug.TelemetryLog"
     },
